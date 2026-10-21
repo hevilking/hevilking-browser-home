@@ -4,6 +4,7 @@ import { initializeLanguage, onLanguageChange, setText, setAttributeText, t, Loc
 import { ensureShortcutIds, orderShortcuts } from './shortcuts/data.js';
 import { createShortcutSorter } from './shortcuts/sortable.js';
 import { createShortcutSortHelp } from './shortcuts/sort-help.js';
+import { createShortcutContextMenu } from './shortcuts/context-menu.js';
 import { createSearchEnginePicker } from './search/engine-picker.js';
 
 // DOM元素
@@ -26,6 +27,8 @@ const shortcutSortHelp = document.getElementById('shortcutSortHelp');
 const shortcutSortHelpTitle = document.getElementById('shortcutSortHelpTitle');
 const shortcutSortHelpPointer = document.getElementById('shortcutSortHelpPointer');
 const shortcutSortStatus = document.getElementById('shortcutSortStatus');
+const shortcutActionStatus = document.getElementById('shortcutActionStatus');
+const shortcutContextMenuElement = document.getElementById('shortcutContextMenu');
 const clearShortcutSearchBtn = document.getElementById('clearShortcutSearchBtn');
 const shortcutSortUndo = document.getElementById('shortcutSortUndo');
 const undoShortcutSortBtn = document.getElementById('undoShortcutSortBtn');
@@ -84,6 +87,7 @@ let allShortcuts = [];
 let shortcutSearchCollapseTimer = null;
 let shortcutSorter = null;
 let shortcutSortHelpController = null;
+let shortcutContextMenu = null;
 let shortcutSortState = { active: false };
 let shortcutUndoState = null;
 let shortcutUndoTimer = null;
@@ -127,6 +131,7 @@ const defaultShortcuts = [
 // 在首次绘制前应用已保存语言，首次使用固定为简体中文。
 initializeLanguage();
 onLanguageChange(() => {
+    shortcutContextMenu?.close();
     [shortcutName, shortcutUrl].forEach(control => {
         if (control.validity.customError) updateShortcutValidity(control);
     });
@@ -144,6 +149,7 @@ document.addEventListener('DOMContentLoaded', function() {
             shortcutSortState = state;
             if (state.active) {
                 shortcutSortHelpController?.close();
+                shortcutContextMenu?.close();
                 clearTimeout(shortcutSearchCollapseTimer);
                 shortcutSearchCollapseTimer = null;
             } else if (shortcutSearchWrapper.classList.contains('active') && !shortcutSearchInput.value.trim()) {
@@ -152,6 +158,14 @@ document.addEventListener('DOMContentLoaded', function() {
             updateShortcutSortControls();
         },
         announce: (key, values) => setText(shortcutSortStatus, key, values)
+    });
+    shortcutContextMenu = createShortcutContextMenu({
+        container: shortcuts,
+        menu: shortcutContextMenuElement,
+        isSorting: () => shortcutSortState.active,
+        cancelSort: () => shortcutSorter?.cancel(),
+        onEdit: (id) => editShortcut(id),
+        onDelete: (id) => deleteShortcut(id)
     });
     initSearchHistory();
     setupEventListeners();
@@ -855,6 +869,7 @@ function loadShortcuts() {
 
 // 按标识复用卡片，保留图标、滚动位置以及未变化卡片的焦点。
 function renderShortcuts(shortcutsList) {
+    shortcutContextMenu?.close();
     shortcutSorter?.cancel();
     const existing = new Map(Array.from(shortcuts.children).map(item => [item.dataset.shortcutId, item]));
     const nodes = shortcutsList.map(shortcut => {
@@ -892,7 +907,8 @@ function createShortcutElement(shortcut) {
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.draggable = false;
-    link.setAttribute('aria-describedby', 'shortcutSortDescription');
+    link.setAttribute('aria-describedby', 'shortcutSortDescription shortcutMenuDescription');
+    link.setAttribute('aria-haspopup', 'menu');
     link.title = `${shortcut.name}\n${shortcut.url}`;
     
     const icon = document.createElement('div');
@@ -915,33 +931,9 @@ function createShortcutElement(shortcut) {
     name.className = 'shortcut-name';
     name.textContent = shortcut.name;
     
-    const deleteBtn = document.createElement('button');
-    deleteBtn.className = 'shortcut-delete';
-    deleteBtn.type = 'button';
-    setAttributeText(deleteBtn, 'aria-label', 'common.deleteNamed', { name: shortcut.name });
-    setAttributeText(deleteBtn, 'title', 'shortcuts.delete');
-    deleteBtn.textContent = '×';
-    deleteBtn.addEventListener('click', function(e) {
-        e.stopPropagation();
-        deleteShortcut(shortcut.id);
-    });
-    
-    const editBtn = document.createElement('button');
-    editBtn.className = 'shortcut-edit';
-    editBtn.type = 'button';
-    setAttributeText(editBtn, 'aria-label', 'common.editNamed', { name: shortcut.name });
-    setAttributeText(editBtn, 'title', 'shortcuts.edit');
-    editBtn.textContent = '✎';
-    editBtn.addEventListener('click', function(e) {
-        e.stopPropagation();
-        editShortcut(shortcut.id);
-    });
-    
     link.append(icon, name);
     div.appendChild(link);
-    div.appendChild(deleteBtn);
-    div.appendChild(editBtn);
-    
+
     return div;
 }
 
@@ -1120,6 +1112,7 @@ function updateShortcutValidity(control) {
 
 // 添加和编辑共用一套开关流程，避免残留表单内容或编辑状态。
 function openShortcutModal(shortcut = null) {
+    shortcutContextMenu?.close();
     shortcutSorter?.cancel();
     searchEnginePicker?.close();
     shortcutSortHelpController?.close();
@@ -1218,9 +1211,23 @@ function saveEditedShortcut() {
     }
 }
 
-// 删除快捷方式
+// 删除快捷方式：删除后把焦点交还列表，并让读屏用户知道操作结果。
 function deleteShortcut(id) {
-    saveAndRenderShortcuts(getSavedShortcuts().filter(item => item.id !== id));
+    const nodes = Array.from(shortcuts.children).filter(item => item.matches('.shortcut'));
+    const index = nodes.findIndex(item => item.dataset.shortcutId === id);
+    const removed = index >= 0 ? nodes[index] : null;
+    const name = removed?.querySelector('.shortcut-name')?.textContent || '';
+
+    if (!saveAndRenderShortcuts(getSavedShortcuts().filter(item => item.id !== id))) {
+        removed?.querySelector('.shortcut-link')?.focus({ preventScroll: true });
+        return false;
+    }
+
+    if (name) setText(shortcutActionStatus, 'shortcuts.deleted', { name });
+    const remaining = Array.from(shortcuts.children).filter(item => item.matches('.shortcut'));
+    const focusTarget = remaining[Math.min(index, remaining.length - 1)]?.querySelector('.shortcut-link') || addShortcutBtn;
+    focusTarget.focus({ preventScroll: true });
+    return true;
 }
 
 function persistShortcuts(items) {

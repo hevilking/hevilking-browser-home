@@ -94,7 +94,6 @@ export function createShortcutSorter({ container, isEnabled, onCommit, onStateCh
         preview.removeAttribute('data-shortcut-id');
         preview.setAttribute('aria-hidden', 'true');
         preview.inert = true;
-        preview.querySelectorAll('button').forEach(button => button.remove());
         preview.style.width = `${rect.width}px`;
         preview.style.height = `${rect.height}px`;
         session.preview = preview;
@@ -218,8 +217,16 @@ export function createShortcutSorter({ container, isEnabled, onCommit, onStateCh
             startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY
         };
         if (event.pointerType === 'touch') {
+            // 触屏先进入“长按成立”状态，移动后才开始拖动，静止长按留给卡片操作菜单。
             pending.timer = setTimeout(() => {
-                if (pending) start(pending.item, { ...pending });
+                if (!pending) return;
+                // 长按成立时接管指针，避免随后的第一次移动被浏览器当作滚动而取消指针。
+                try {
+                    container.setPointerCapture(pending.pointerId);
+                } catch {
+                    // 极少数环境无法接管时，后续移动仍由文档级监听兜底。
+                }
+                pending.armed = true;
             }, TOUCH_DELAY);
         }
     }
@@ -237,8 +244,13 @@ export function createShortcutSorter({ container, isEnabled, onCommit, onStateCh
         if (Math.hypot(pending.x - pending.startX, pending.y - pending.startY) < DRAG_DISTANCE) return;
 
         if (pending.pointerType === 'touch') {
-            // 长按成立前允许原生滑动，避免为了整理图标而牺牲列表滚动。
-            clearPending();
+            // 长按成立前移动按原生滚动处理；长按成立后再移动才进入拖动，
+            // 为静止长按打开的右键菜单留出操作空间。
+            if (!pending.armed) {
+                clearPending();
+            } else if (start(pending.item, { ...pending })) {
+                event.preventDefault();
+            }
         } else if (start(pending.item, { ...pending })) {
             event.preventDefault();
         }

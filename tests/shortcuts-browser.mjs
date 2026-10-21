@@ -127,6 +127,15 @@ async function startDrag(page, index = 0) {
     return point;
 }
 
+async function openCardMenu(page, index = 0) {
+    const card = cards(page).nth(index);
+    await card.scrollIntoViewIfNeeded();
+    // 等列表滚动事件结束后再右键，避免菜单刚打开就被 scroll 关闭。
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await card.click({ button: 'right' });
+    await page.locator('#shortcutContextMenu').waitFor({ state: 'visible' });
+}
+
 test('搜索禁止排序，筛选后的编辑和删除只影响正确的 ID', async t => {
     const items = ['A', 'B 匹配', 'C', 'D 匹配'].map((name, index) => ({ name, url: `https://item-${index}.example/` }));
     const { page } = await openPage(t, items);
@@ -147,17 +156,24 @@ test('搜索禁止排序，筛选后的编辑和删除只影响正确的 ID', as
     assert.equal(await page.locator('#shortcutSortHelpTitle').textContent(), '清除搜索后可排序');
     assert.equal(await page.locator('#shortcutSortHelp').isVisible(), false);
 
-    await cards(page).nth(1).hover();
-    await cards(page).nth(1).locator('.shortcut-edit').click();
+    await openCardMenu(page, 1);
+    await page.locator('#shortcutContextEdit').click();
     assert.equal(await page.locator('#shortcutName').inputValue(), 'D 匹配');
     await page.locator('#shortcutName').fill('D 匹配 已编辑');
     await page.locator('#submitBtn').click();
+    await page.locator('#addShortcutModal').waitFor({ state: 'hidden' });
     assert.equal((await saved(page))[3].id, initial[3].id);
     assert.equal((await saved(page))[3].name, 'D 匹配 已编辑');
     assert.equal(await page.locator('#shortcutSearchInput').inputValue(), '匹配');
-    await cards(page).first().hover();
-    await cards(page).first().locator('.shortcut-delete').click();
+    assert.equal(await page.locator('#shortcutContextMenu').isVisible(), false);
+
+    await openCardMenu(page, 0);
+    await page.locator('#shortcutContextDelete').click();
     assert.deepEqual((await saved(page)).map(item => item.id), [initial[0].id, initial[2].id, initial[3].id]);
+    assert.equal(await writes(page), 2);
+    assert.equal(await page.locator('#shortcutContextMenu').isVisible(), false);
+    assert.equal(await page.locator('#shortcutActionStatus').textContent(), '已删除快捷方式「B 匹配」');
+    assert.equal(await page.evaluate(() => document.activeElement.closest('.shortcut')?.dataset.shortcutId), initial[3].id);
     await page.locator('#clearShortcutSearchBtn').click();
     assert.deepEqual(await names(page), ['A', 'C', 'D 匹配 已编辑']);
 });
@@ -304,6 +320,8 @@ test('触屏长按拖动可提交，长按前滑动仍能滚动列表', async t 
     const from = await pointAt(page, 0);
     const to = await pointAt(page, 2, 0.85);
     await touch('touchStart', from.x, from.y);
+    await page.waitForTimeout(300);
+    await touch('touchMove', from.x + 12, from.y);
     await page.waitForSelector('.shortcut-drag-preview', { timeout: 2000 });
     for (let step = 1; step <= 8; step++) {
         await touch('touchMove', from.x + (to.x - from.x) * step / 8, to.y);
@@ -326,25 +344,157 @@ test('触屏长按拖动可提交，长按前滑动仍能滚动列表', async t 
     assert.equal(await writes(page), 1);
 });
 
-test('编辑按钮不会启动拖动，仍可正常打开编辑窗口', async t => {
+test('触屏轻点卡片仍会打开网站', async t => {
+    const { page, popups } = await openPage(t, fixture(4), {
+        viewport: { width: 480, height: 820 }, isMobile: true, hasTouch: true
+    });
+    await cards(page).first().locator('.shortcut-link').tap();
+    await page.waitForTimeout(200);
+    assert.equal(popups(), 1);
+    assert.equal(await page.locator('#shortcutContextMenu').isVisible(), false);
+});
+
+test('触屏长按打开右键菜单，长按后移动才进入拖动', async t => {
+    const { page, context, popups } = await openPage(t, fixture(4), {
+        viewport: { width: 480, height: 820 }, isMobile: true, hasTouch: true
+    });
+    const cdp = await context.newCDPSession(page);
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {
+        type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1, radiusX: 3, radiusY: 3, force: 1 }]
+    });
+    const from = await pointAt(page, 0);
+    await touch('touchStart', from.x, from.y);
+    const menu = page.locator('#shortcutContextMenu');
+    await menu.waitFor({ state: 'visible' });
+    assert.equal(await page.locator('.shortcut-drag-preview').count(), 0);
+    await touch('touchEnd');
+    await page.waitForTimeout(150);
+    assert.equal(popups(), 0);
+    assert.equal(await writes(page), 0);
+
+    await page.locator('#shortcutContextEdit').tap();
+    assert.equal(await page.locator('#addShortcutModal.active').count(), 1);
+    await page.locator('#cancelShortcutBtn').tap();
+    await page.locator('#addShortcutModal').waitFor({ state: 'hidden' });
+
+    await touch('touchStart', from.x, from.y);
+    await page.waitForTimeout(300);
+    await touch('touchMove', from.x + 12, from.y);
+    await page.waitForSelector('.shortcut-drag-preview');
+    assert.equal(await menu.isVisible(), false);
+    await touch('touchEnd');
+    await idle(page);
+});
+
+test('卡片改为右键菜单操作，不再保留两侧按钮', async t => {
     const { page } = await openPage(t);
     const initial = await saved(page);
-    await cards(page).first().hover();
-    const button = await cards(page).first().locator('.shortcut-edit').boundingBox();
-    const to = await pointAt(page, 2);
-    await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(to.x, to.y, { steps: 8 });
-    await page.mouse.up();
+    assert.equal(await cards(page).first().locator('button').count(), 0, '卡片内不应再有按钮');
+
+    await openCardMenu(page, 0);
+    const menu = page.locator('#shortcutContextMenu');
+    assert.deepEqual(await menu.locator('[role="menuitem"]').allTextContents(), ['编辑', '删除']);
+    assert.equal(await page.locator('#shortcuts.is-sorting').count(), 0);
     assert.equal(await page.locator('.shortcut-drag-preview').count(), 0);
-    await cards(page).first().hover();
-    await cards(page).first().locator('.shortcut-edit').click();
+    const bounds = await menu.boundingBox();
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 1100);
+    assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 820);
+
+    await page.locator('#shortcutContextEdit').click();
     assert.equal(await page.locator('#addShortcutModal.active').count(), 1);
     assert.equal(await page.locator('#shortcutName').inputValue(), initial[0].name);
     await page.locator('#closeModal').click();
+    await page.locator('#addShortcutModal').waitFor({ state: 'hidden' });
     assert.deepEqual(await saved(page), initial);
     assert.deepEqual(await names(page), initial.map(item => item.name));
     assert.equal(await writes(page), 0);
+});
+
+test('右键空白处不打开自定义菜单，开始拖动时关闭菜单', async t => {
+    const { page } = await openPage(t);
+    await page.mouse.click(10, 700, { button: 'right' });
+    assert.equal(await page.locator('#shortcutContextMenu').isVisible(), false);
+
+    await openCardMenu(page, 0);
+    await startDrag(page, 5);
+    await page.locator('#shortcutContextMenu').waitFor({ state: 'hidden' });
+    await page.mouse.up();
+    await idle(page);
+});
+
+test('键盘打开右键菜单，方向键和 Esc 焦点行为正确', async t => {
+    const { page } = await openPage(t, fixture(2));
+    const menu = page.locator('#shortcutContextMenu');
+    const link = cards(page).first().locator('.shortcut-link');
+    await link.focus();
+    assert.equal(await link.getAttribute('aria-haspopup'), 'menu');
+    await page.keyboard.press('Shift+F10');
+    await menu.waitFor({ state: 'visible' });
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), '编辑');
+
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), '删除');
+    await page.keyboard.press('ArrowUp');
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), '编辑');
+    await page.keyboard.press('Escape');
+    assert.equal(await menu.isVisible(), false);
+    assert.equal(await page.evaluate(() => document.activeElement.classList.contains('shortcut-link')), true);
+
+    await page.keyboard.press('Shift+F10');
+    await menu.waitFor({ state: 'visible' });
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('#addShortcutModal.active').count(), 1);
+    assert.equal(await page.locator('#shortcutName').inputValue(), (await saved(page))[0].name);
+    await page.locator('#cancelShortcutBtn').click();
+    await page.locator('#addShortcutModal').waitFor({ state: 'hidden' });
+
+    await link.focus();
+    await page.keyboard.press('Shift+F10');
+    await menu.waitFor({ state: 'visible' });
+    await page.keyboard.press('Tab');
+    assert.equal(await menu.isVisible(), false);
+});
+
+test('菜单在视口边缘仍完整可见，点击外部、滚动和窗口变化会关闭', async t => {
+    const { page } = await openPage(t, fixture(12), { viewport: { width: 360, height: 480 } });
+    const menu = page.locator('#shortcutContextMenu');
+    await openCardMenu(page, 11);
+    const bounds = await menu.boundingBox();
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 360);
+    assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 480);
+
+    await page.mouse.click(5, 5);
+    await menu.waitFor({ state: 'hidden' });
+
+    await openCardMenu(page, 0);
+    await page.locator('#shortcuts').evaluate(element => { element.scrollTop = 80; });
+    await menu.waitFor({ state: 'hidden' });
+
+    await openCardMenu(page, 0);
+    await page.setViewportSize({ width: 340, height: 460 });
+    await menu.waitFor({ state: 'hidden' });
+});
+
+test('右键可删除并恢复焦点，删除结果会被读屏播报', async t => {
+    const { page } = await openPage(t, fixture(3));
+    const initial = await saved(page);
+    await openCardMenu(page, 1);
+    await page.locator('#shortcutContextDelete').click();
+    assert.deepEqual((await saved(page)).map(item => item.id), [initial[0].id, initial[2].id]);
+    assert.equal(await writes(page), 1);
+    assert.equal(await page.locator('#shortcutActionStatus').textContent(), '已删除快捷方式「网站 2」');
+    assert.equal(await page.evaluate(() => document.activeElement.closest('.shortcut')?.dataset.shortcutId), initial[2].id);
+});
+
+test('英文界面右键菜单完整翻译', async t => {
+    const { page } = await openPage(t, englishFixture());
+    await saveEnglish(page);
+    await openCardMenu(page, 0);
+    const menu = page.locator('#shortcutContextMenu');
+    assert.deepEqual(await menu.locator('[role="menuitem"]').allTextContents(), ['Edit', 'Delete']);
+    assert.equal(await menu.getAttribute('aria-label'), 'Shortcut actions');
+    await page.keyboard.press('Escape');
+    assert.equal(await menu.isVisible(), false);
 });
 
 test('调整窗口、取消指针和外部数据更新会安全结束拖动', async t => {
@@ -749,8 +899,8 @@ test('添加和编辑共用表单，提交后保留身份并恢复操作焦点',
     assert.equal(await writes(page), 1);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'addShortcutBtn');
 
-    await cards(page).last().hover();
-    await cards(page).last().locator('.shortcut-edit').click();
+    await openCardMenu(page, 2);
+    await page.locator('#shortcutContextEdit').click();
     assert.equal(await page.locator('#modalTitle').textContent(), '编辑快捷方式');
     assert.equal(await page.locator('#submitBtn').textContent(), '保存');
     assert.equal(await page.locator('#shortcutUrl').inputValue(), added.url);
@@ -781,8 +931,8 @@ test('取消、关闭和点击遮罩不保存草稿，编辑取消后不会残�
         assert.deepEqual(await saved(page), initial);
         assert.equal(await writes(page), 0);
     }
-    await cards(page).first().hover();
-    await cards(page).first().locator('.shortcut-edit').click();
+    await openCardMenu(page, 0);
+    await page.locator('#shortcutContextEdit').click();
     await page.locator('#shortcutName').fill('不保存的编辑');
     await page.locator('#cancelShortcutBtn').click();
     await modal.waitFor({ state: 'hidden' });
@@ -1295,8 +1445,8 @@ test('英文弹窗校验、编辑和拖动撤销正常，语言切换不重置�
     await page.locator('#shortcutUrl').fill('https://new-site.example/');
     await page.locator('#submitBtn').click();
     await page.locator('#addShortcutModal').waitFor({ state: 'hidden' });
-    await cards(page).first().hover();
-    await cards(page).first().locator('.shortcut-edit').click();
+    await openCardMenu(page, 0);
+    await page.locator('#shortcutContextEdit').click();
     await page.locator('#shortcutName').fill('保留编辑内容');
     // 已打开的表单也应更新文案，模拟另一处语言入口调用同一语言服务。
     await page.evaluate(async () => { (await import('/js/i18n/index.js')).setLanguage('zh-CN'); });
@@ -1472,8 +1622,8 @@ test('英文设置、长引擎名称和弹窗在桌面与窄屏均可完整操�
     }
     await page.locator('#bgCancelBtn').click();
     await page.locator('#bgSettingsPanel').waitFor({ state: 'hidden' });
-    await cards(page).first().hover();
-    await cards(page).first().locator('.shortcut-edit').click();
+    await openCardMenu(page, 0);
+    await page.locator('#shortcutContextEdit').click();
     await page.locator('#shortcutName').fill('A'.repeat(60));
     await page.locator('#submitBtn').click();
     await page.locator('#addShortcutModal').waitFor({ state: 'hidden' });

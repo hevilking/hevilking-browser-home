@@ -170,6 +170,7 @@
                         <div class="shortcut-sort-help" id="shortcutSortHelp" role="tooltip" hidden>
                             <p class="shortcut-sort-help-title" id="shortcutSortHelpTitle" data-i18n="sort.title">调整快捷方式</p>
                             <p id="shortcutSortHelpPointer" data-i18n="sort.pointerHint">按住鼠标左键拖动卡片，松手放置；移到区域外松手可取消。</p>
+                            <p class="shortcut-sort-help-menu" data-i18n="shortcuts.menuHint">右键点击卡片可编辑或删除。</p>
                         </div>
                     </div>
                     <button class="shortcut-action-btn" id="copyShortcutMetaBtn" type="button" aria-label="复制快捷方式元数据" data-i18n-aria-label="shortcuts.copy" title="复制快捷方式元数据" data-i18n-title="shortcuts.copy">
@@ -203,6 +204,8 @@
             </div>
             <p class="visually-hidden" id="shortcutSortDescription" data-i18n="sort.pointerHint">按住鼠标左键拖动卡片，松手放置；移到区域外松手可取消。</p>
             <div class="visually-hidden" id="shortcutSortStatus" role="status" aria-live="polite" aria-atomic="true"></div>
+            <p class="visually-hidden" id="shortcutMenuDescription" data-i18n="shortcuts.menuDescription">聚焦卡片后按 Shift+F10 或菜单键，可打开编辑和删除菜单。</p>
+            <div class="visually-hidden" id="shortcutActionStatus" role="status" aria-live="polite" aria-atomic="true"></div>
         </div>
         
     </div>
@@ -412,5 +415,10 @@
     </aside>
 
     
+    <!-- 快捷方式右键菜单：挂在 body 末尾，避免列表与毛玻璃容器的层叠影响。 -->
+    <div class="shortcut-context-menu" id="shortcutContextMenu" role="menu" aria-label="快捷方式操作" data-i18n-aria-label="shortcuts.actions" hidden>
+        <button class="shortcut-context-menu-item" id="shortcutContextEdit" type="button" role="menuitem" tabindex="-1" data-i18n="shortcuts.actionEdit">编辑</button>
+        <button class="shortcut-context-menu-item is-danger" id="shortcutContextDelete" type="button" role="menuitem" tabindex="-1" data-i18n="shortcuts.actionDelete">删除</button>
+    </div>
 </body>
 </html>

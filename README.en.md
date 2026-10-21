@@ -8,7 +8,7 @@ A simple, lightweight, and highly customizable browser start page extension.
 
 - **Custom backgrounds**: A local image library and online wallpaper sources (Bing daily wallpapers and Picsum), with adjustable blur, brightness, saturation, and other filters.
 - **Multiple search engines**: Google, Bing, Baidu, and DuckDuckGo, with search suggestions and history.
-- **Shortcut management**: Add, edit, delete, drag to reorder, import, and export shortcuts, with search filtering and duplicate URL detection.
+- **Shortcut management**: Add shortcuts, edit or delete them from a right-click menu, drag to reorder, import, and export, with search filtering and duplicate URL detection.
 - **Chinese and English interface**: Simplified Chinese by default, with English available in Settings. Translations cover forms, messages, and accessibility labels.
 - **Minimal and fast**: Built with plain HTML, CSS, and JavaScript for fast loading.
 
@@ -34,14 +34,16 @@ A simple, lightweight, and highly customizable browser start page extension.
 - Your selected engine is remembered automatically. Switching preserves the search text and cursor selection, then returns focus to the input so you can continue searching.
 - The engine menu, search history, and suggestions are shown one at a time. Switching engines refreshes suggestions for the newly selected engine.
 
-## Reordering shortcuts
+## Shortcut actions and reordering
 
+- Right-click any shortcut card to open an actions menu next to the pointer, then choose **Edit** or **Delete**. Click outside the menu, press Esc, or scroll the list to close it.
+- With a card focused, press Shift+F10 or the Menu key to open the same menu; use the arrow keys to choose, Enter to confirm, and Esc to return focus to the card.
 - Adding and editing shortcuts use the same dark form. You can cancel or click the backdrop to close it. The name field receives focus when the form opens, and focus returns to the original location when it closes.
 - Hover over or click the reorder icon at the top right to see mouse instructions in a tooltip. Click it again or click outside to close the tooltip.
 - Hold the left mouse button to drag a card, then release to place it. A placeholder shows the drop position as you move. You can drag across rows, drop in empty space after the last card, and scroll automatically near the edges.
-- On touchscreens, press and hold for about 250 milliseconds before dragging. Swiping before the long press completes still scrolls the list. After dropping a card, you can use its edit and delete buttons.
+- On touchscreens, press and hold for about 250 milliseconds before dragging. Holding still for about 500 milliseconds opens the edit and delete menu. Swiping before the long press completes still scrolls the list.
 - Releasing the mouse outside the list cancels reordering. A temporary status appears beside the heading while you drag. After reordering, a floating **Undo** prompt appears at the bottom of the page for 5 seconds without taking up space in the card layout. Hovering over or focusing **Undo** pauses the dismissal timer.
-- Reordering is paused while the shortcut search contains a query, and the tooltip explains why. Click **×** in the search field to clear it. Editing and deleting filtered shortcuts still affect the correct website.
+- Reordering is paused while the shortcut search contains a query, and the tooltip explains why. Click **×** in the search field to clear it. The edit and delete menu still affects the correct website while filtering.
 
 ## Installation
 
