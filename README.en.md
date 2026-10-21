@@ -1,6 +1,6 @@
 # hevilking's Browser Home
 
-[简体中文](README.md) | **English**
+[简体中文](README.md) | **English** | [Changelog](CHANGELOG.md)
 
 A simple, lightweight, and highly customizable browser start page extension.
 
@@ -44,6 +44,10 @@ A simple, lightweight, and highly customizable browser start page extension.
 - On touchscreens, press and hold for about 250 milliseconds before dragging. Holding still for about 500 milliseconds opens the edit and delete menu. Swiping before the long press completes still scrolls the list.
 - Releasing the mouse outside the list cancels reordering. A temporary status appears beside the heading while you drag. After reordering, a floating **Undo** prompt appears at the bottom of the page for 5 seconds without taking up space in the card layout. Hovering over or focusing **Undo** pauses the dismissal timer.
 - Reordering is paused while the shortcut search contains a query, and the tooltip explains why. Click **×** in the search field to clear it. The edit and delete menu still affects the correct website while filtering.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for the change history of each release.
 
 ## Installation
 
