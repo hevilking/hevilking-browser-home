@@ -41,6 +41,8 @@ export default {
     "shortcuts.actions": "Shortcut actions",
     "shortcuts.actionEdit": "Edit",
     "shortcuts.actionDelete": "Delete",
+    "folders.rename": "Rename folder",
+    "folders.dissolve": "Dissolve folder",
     "shortcuts.menuHint": "Right-click a card to edit or delete it.",
     "shortcuts.menuDescription": "Press Shift+F10 or the Menu key while a card is focused to open edit and delete actions.",
     "shortcuts.deleted": "Deleted shortcut “{name}”",

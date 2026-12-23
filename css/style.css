@@ -569,6 +569,20 @@ body {
     min-width: 0;
 }
 
+.shortcut-back-btn {
+    width: 28px;
+    height: 28px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.12);
+    color: white;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.shortcut-back-btn:hover { background: rgba(255, 255, 255, 0.22); }
+
 .shortcuts-header h3 {
     color: white;
     font-weight: 500;
@@ -944,6 +958,12 @@ body {
     margin-bottom: 8px;
     backdrop-filter: blur(5px);
     transition: background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.shortcut-folder-icon {
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 32px;
+    background: rgba(255, 255, 255, 0.14);
 }
 
 .shortcut-name {

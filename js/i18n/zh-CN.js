@@ -41,6 +41,8 @@ export default {
     "shortcuts.actions": "快捷方式操作",
     "shortcuts.actionEdit": "编辑",
     "shortcuts.actionDelete": "删除",
+    "folders.rename": "重命名文件夹",
+    "folders.dissolve": "解散文件夹",
     "shortcuts.menuHint": "右键点击卡片可编辑或删除。",
     "shortcuts.menuDescription": "聚焦卡片后按 Shift+F10 或菜单键，可打开编辑和删除菜单。",
     "shortcuts.deleted": "已删除快捷方式「{name}」",

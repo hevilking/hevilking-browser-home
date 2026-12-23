@@ -156,6 +156,7 @@
         <div class="shortcuts-container">
             <div class="shortcuts-header">
                 <div class="shortcut-heading">
+                    <button class="shortcut-back-btn" id="shortcutBackBtn" type="button" aria-label="返回快捷方式" hidden>‹</button>
                     <h3 data-i18n="shortcuts.title">快捷方式</h3>
                     <span class="shortcut-sort-feedback" id="shortcutSortFeedback" aria-hidden="true" hidden></span>
                 </div>
@@ -197,6 +198,7 @@
                         <button class="shortcut-search-clear" id="clearShortcutSearchBtn" type="button" aria-label="清除搜索" data-i18n-aria-label="shortcuts.clearSearch" title="清除搜索" data-i18n-title="shortcuts.clearSearch" hidden>×</button>
                     </div>
                     <button class="add-shortcut-btn" id="addShortcutBtn" aria-label="添加快捷方式" data-i18n-aria-label="shortcuts.add" title="添加快捷方式" data-i18n-title="shortcuts.add">+</button>
+                    <button class="shortcut-action-btn" id="createFolderBtn" type="button" aria-label="新建文件夹" title="新建文件夹">▦</button>
                 </div>
             </div>
             <div class="shortcuts" id="shortcuts" role="list" aria-label="快捷方式" data-i18n-aria-label="shortcuts.title">
@@ -418,6 +420,8 @@
     <!-- 快捷方式右键菜单：挂在 body 末尾，避免列表与毛玻璃容器的层叠影响。 -->
     <div class="shortcut-context-menu" id="shortcutContextMenu" role="menu" aria-label="快捷方式操作" data-i18n-aria-label="shortcuts.actions" hidden>
         <button class="shortcut-context-menu-item" id="shortcutContextEdit" type="button" role="menuitem" tabindex="-1" data-i18n="shortcuts.actionEdit">编辑</button>
+        <button class="shortcut-context-menu-item" id="shortcutContextRename" type="button" role="menuitem" tabindex="-1" data-i18n="folders.rename">重命名文件夹</button>
+        <button class="shortcut-context-menu-item" id="shortcutContextDissolve" type="button" role="menuitem" tabindex="-1" data-i18n="folders.dissolve">解散文件夹</button>
         <button class="shortcut-context-menu-item is-danger" id="shortcutContextDelete" type="button" role="menuitem" tabindex="-1" data-i18n="shortcuts.actionDelete">删除</button>
     </div>
 </body>

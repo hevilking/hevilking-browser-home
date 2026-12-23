@@ -2,13 +2,17 @@
 export function ensureShortcutIds(items, createId = () => crypto.randomUUID()) {
     const usedIds = new Set();
 
-    return items.filter(item => item && typeof item.name === 'string' && typeof item.url === 'string')
+    return items.filter(item => item && typeof item.name === 'string'
+        && ((item.type === 'folder' && Array.isArray(item.children)) || typeof item.url === 'string'))
         .map(item => {
             let id = typeof item.id === 'string' ? item.id.trim() : '';
             while (!id || usedIds.has(id)) {
                 id = createId();
             }
             usedIds.add(id);
+            if (item.type === 'folder') {
+                return { ...item, type: 'folder', children: ensureShortcutIds(item.children, createId) };
+            }
             return { ...item, id };
         });
 }

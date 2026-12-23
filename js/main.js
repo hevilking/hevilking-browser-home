@@ -15,6 +15,7 @@ const searchInput = document.getElementById('searchInput');
 const searchButton = document.getElementById('searchButton');
 const shortcuts = document.getElementById('shortcuts');
 const addShortcutBtn = document.getElementById('addShortcutBtn');
+const createFolderBtn = document.getElementById('createFolderBtn');
 const dragHintBtn = document.getElementById('dragHintBtn');
 const copyShortcutMetaBtn = document.getElementById('copyShortcutMetaBtn');
 const importShortcutMetaBtn = document.getElementById('importShortcutMetaBtn');
@@ -22,6 +23,7 @@ const shortcutSearchBtn = document.getElementById('shortcutSearchBtn');
 const shortcutSearchWrapper = document.getElementById('shortcutSearchWrapper');
 const shortcutSearchInput = document.getElementById('shortcutSearchInput');
 const shortcutSortFeedback = document.getElementById('shortcutSortFeedback');
+const shortcutBackBtn = document.getElementById('shortcutBackBtn');
 const shortcutSortDescription = document.getElementById('shortcutSortDescription');
 const shortcutSortHelp = document.getElementById('shortcutSortHelp');
 const shortcutSortHelpTitle = document.getElementById('shortcutSortHelpTitle');
@@ -91,6 +93,9 @@ let shortcutContextMenu = null;
 let shortcutSortState = { active: false };
 let shortcutUndoState = null;
 let shortcutUndoTimer = null;
+let currentFolderId = null;
+let folderReturnScrollTop = 0;
+let folderReturnFocusId = null;
 
 const SEARCH_SUGGESTION_APIS = {
     Bing: (query) => [
@@ -165,7 +170,9 @@ document.addEventListener('DOMContentLoaded', function() {
         isSorting: () => shortcutSortState.active,
         cancelSort: () => shortcutSorter?.cancel(),
         onEdit: (id) => editShortcut(id),
-        onDelete: (id) => deleteShortcut(id)
+        onDelete: (id) => deleteShortcut(id),
+        onRenameFolder: (id) => renameFolder(id),
+        onDissolveFolder: (id) => dissolveFolder(id)
     });
     initSearchHistory();
     setupEventListeners();
@@ -284,6 +291,17 @@ function setupEventListeners() {
     
     addShortcutBtn.addEventListener('click', () => {
         openShortcutModal();
+    });
+    createFolderBtn.addEventListener('click', createFolder);
+    shortcutBackBtn.addEventListener('click', leaveFolder);
+    shortcuts.addEventListener('click', event => {
+        const card = event.target.closest('.shortcut[data-type=folder]');
+        if (!card || event.target.closest('button')) return;
+        event.preventDefault();
+        enterFolder(card.dataset.shortcutId);
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && currentFolderId && !addShortcutModal.classList.contains('active')) leaveFolder();
     });
     shortcutSortHelpController = createShortcutSortHelp({
         trigger: dragHintBtn,
@@ -420,6 +438,7 @@ function findDuplicateByUrl(shortcutsList, url, excludeId = null) {
         const targetKey = `${targetUrl.hostname}${targetUrl.pathname.replace(/\/+$/, '')}`;
 
         return shortcutsList.find((item) => {
+            if (item.type === 'folder') return false;
             if (item.id === excludeId) return false;
             try {
                 const itemUrl = new URL(normalizeShortcutUrl(item.url));
@@ -464,7 +483,7 @@ function buildShortcutsMetadata() {
     return {
         version: SHORTCUT_META_VERSION,
         exportedAt: new Date().toISOString(),
-        shortcuts: getSavedShortcuts().map((item) => ({
+        shortcuts: getSavedShortcuts().filter(item => item.type !== 'folder').map((item) => ({
             name: item.name,
             url: item.url
         }))
@@ -864,7 +883,79 @@ function selectSearchEngine(element, { persist = true } = {}) {
 // 加载快捷方式
 function loadShortcuts() {
     allShortcuts = getSavedShortcuts();
-    renderShortcuts(allShortcuts);
+    renderVisibleShortcuts();
+}
+
+function getCurrentItems() {
+    if (!currentFolderId) return allShortcuts;
+    return allShortcuts.find(item => item.id === currentFolderId && item.type === 'folder')?.children || [];
+}
+
+function updateFolderHeader() {
+    const folder = allShortcuts.find(item => item.id === currentFolderId);
+    shortcutBackBtn.hidden = !folder;
+    const heading = document.querySelector('.shortcuts-header h3');
+    if (folder) {
+        heading.removeAttribute('data-i18n');
+        heading.textContent = `快捷方式 / ${folder.name}`;
+    } else {
+        setText(heading, 'shortcuts.title');
+    }
+}
+
+function enterFolder(id) {
+    const folder = allShortcuts.find(item => item.id === id && item.type === 'folder');
+    if (!folder) return;
+    folderReturnScrollTop = shortcuts.scrollTop;
+    folderReturnFocusId = id;
+    currentFolderId = id;
+    shortcutSorter?.cancel();
+    clearShortcutSearch();
+    updateFolderHeader();
+    renderVisibleShortcuts();
+    shortcuts.scrollTop = 0;
+}
+
+function leaveFolder() {
+    if (!currentFolderId) return;
+    const id = folderReturnFocusId;
+    currentFolderId = null;
+    clearShortcutSearch();
+    updateFolderHeader();
+    renderVisibleShortcuts();
+    shortcuts.scrollTop = folderReturnScrollTop;
+    document.querySelector(`[data-shortcut-id="${CSS.escape(id || '')}"] .shortcut-link`)?.focus({ preventScroll: true });
+}
+
+function createFolder() {
+    const name = window.prompt('文件夹名称');
+    if (!name?.trim()) return;
+    const folder = { name: name.trim().slice(0, 60), type: 'folder', children: [] };
+    const list = getSavedShortcuts();
+    list.push(folder);
+    saveAndRenderShortcuts(list);
+}
+
+function renameFolder(id) {
+    const folder = allShortcuts.find(item => item.id === id && item.type === 'folder');
+    if (!folder) return;
+    const name = window.prompt('文件夹名称', folder.name);
+    if (!name?.trim()) return;
+    folder.name = name.trim().slice(0, 60);
+    persistShortcuts(allShortcuts);
+    updateFolderHeader();
+    renderVisibleShortcuts();
+}
+
+function dissolveFolder(id) {
+    const list = getSavedShortcuts();
+    const index = list.findIndex(item => item.id === id && item.type === 'folder');
+    if (index < 0) return;
+    const folder = list[index];
+    list.splice(index, 1, ...(folder.children || []));
+    if (currentFolderId === id) currentFolderId = null;
+    saveAndRenderShortcuts(list);
+    updateFolderHeader();
 }
 
 // 按标识复用卡片，保留图标、滚动位置以及未变化卡片的焦点。
@@ -898,29 +989,36 @@ function renderShortcuts(shortcutsList) {
 // 创建快捷方式元素
 function createShortcutElement(shortcut) {
     const div = document.createElement('div');
-    div.className = 'shortcut';
+    div.className = `shortcut${shortcut.type === 'folder' ? ' shortcut-folder' : ''}`;
     div.dataset.shortcutId = shortcut.id;
+    if (shortcut.type === 'folder') div.dataset.type = 'folder';
     div.setAttribute('role', 'listitem');
     const link = document.createElement('a');
     link.className = 'shortcut-link';
-    link.href = shortcut.url;
+    link.href = shortcut.type === 'folder' ? '#' : shortcut.url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.draggable = false;
     link.setAttribute('aria-describedby', 'shortcutSortDescription shortcutMenuDescription');
     link.setAttribute('aria-haspopup', 'menu');
-    link.title = `${shortcut.name}\n${shortcut.url}`;
+    link.title = shortcut.type === 'folder' ? `${shortcut.name}\n文件夹` : `${shortcut.name}\n${shortcut.url}`;
     
     const icon = document.createElement('div');
     icon.className = 'shortcut-icon';
     
+    if (shortcut.type === 'folder') {
+        icon.textContent = '▦';
+        icon.classList.add('shortcut-folder-icon');
+    }
     let domain = '';
     try {
         domain = new URL(shortcut.url).hostname.toLowerCase();
     } catch (e) {
     }
     
-    if (!domain) {
+    if (shortcut.type === 'folder') {
+        // 文件夹仅使用轻量符号，避免为预览图标引入嵌套交互。
+    } else if (!domain) {
         setFallbackIcon(icon, '', shortcut.name);
     } else {
         setFallbackIcon(icon, domain, shortcut.name);
@@ -929,7 +1027,8 @@ function createShortcutElement(shortcut) {
     
     const name = document.createElement('div');
     name.className = 'shortcut-name';
-    name.textContent = shortcut.name;
+    name.textContent = shortcut.type === 'folder' ? `${shortcut.name} · ${shortcut.children.length}`
+        : shortcut.folderName ? `${shortcut.name} · ${shortcut.folderName}` : shortcut.name;
     
     link.append(icon, name);
     div.appendChild(link);
@@ -1167,7 +1266,10 @@ function addShortcut() {
             return;
         }
 
-        shortcutsList.push({ name, url: formattedUrl });
+        const item = { name, url: formattedUrl };
+        const folder = shortcutsList.find(entry => entry.id === currentFolderId && entry.type === 'folder');
+        if (folder) folder.children.push(item);
+        else shortcutsList.push(item);
 
         if (!saveAndRenderShortcuts(shortcutsList)) return;
 
@@ -1198,12 +1300,14 @@ function saveEditedShortcut() {
             return;
         }
 
-        const index = shortcutsList.findIndex(item => item.id === editingShortcutId);
+        const owner = shortcutsList.find(item => item.type === 'folder' && item.children.some(child => child.id === editingShortcutId));
+        const targetList = owner ? owner.children : shortcutsList;
+        const index = targetList.findIndex(item => item.id === editingShortcutId);
         if (index < 0) {
             showNotification('shortcuts.removed');
             return;
         }
-        shortcutsList[index] = { ...shortcutsList[index], name, url: formattedUrl };
+        targetList[index] = { ...targetList[index], name, url: formattedUrl };
 
         if (!saveAndRenderShortcuts(shortcutsList)) return;
 
@@ -1218,7 +1322,11 @@ function deleteShortcut(id) {
     const removed = index >= 0 ? nodes[index] : null;
     const name = removed?.querySelector('.shortcut-name')?.textContent || '';
 
-    if (!saveAndRenderShortcuts(getSavedShortcuts().filter(item => item.id !== id))) {
+    const list = getSavedShortcuts();
+    const owner = list.find(item => item.type === 'folder' && item.children.some(child => child.id === id));
+    const next = owner ? list.map(item => item === owner ? { ...item, children: item.children.filter(child => child.id !== id) } : item)
+        : list.filter(item => item.id !== id);
+    if (!saveAndRenderShortcuts(next)) {
         removed?.querySelector('.shortcut-link')?.focus({ preventScroll: true });
         return false;
     }
@@ -1376,9 +1484,12 @@ function handleShortcutSearchInput() {
 
 function renderVisibleShortcuts() {
     const term = shortcutSearchInput.value.trim().toLowerCase();
-    const filtered = allShortcuts.filter(item => {
-        return item.name.toLowerCase().includes(term) || item.url.toLowerCase().includes(term);
+    const source = term ? allShortcuts.flatMap(item => item.type === 'folder'
+        ? item.children.map(child => ({ ...child, folderName: item.name })) : [item]) : getCurrentItems();
+    const filtered = source.filter(item => {
+        return item.name.toLowerCase().includes(term) || (item.url || '').toLowerCase().includes(term);
     });
+    updateFolderHeader();
     renderShortcuts(filtered);
 }
 

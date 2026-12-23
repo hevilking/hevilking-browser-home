@@ -11,11 +11,15 @@ export function createShortcutContextMenu({
     isSorting,
     onEdit,
     onDelete,
+    onRenameFolder = () => {},
+    onDissolveFolder = () => {},
     cancelSort = () => {}
 }) {
     const items = Array.from(menu.querySelectorAll('[role="menuitem"]'));
-    const editItem = items[0] || null;
-    const deleteItem = items[1] || null;
+    const editItem = menu.querySelector('#shortcutContextEdit');
+    const renameItem = menu.querySelector('#shortcutContextRename');
+    const dissolveItem = menu.querySelector('#shortcutContextDissolve');
+    const deleteItem = menu.querySelector('#shortcutContextDelete');
     let state = null;
     let touchPress = null;
     let touchTimer = 0;
@@ -67,15 +71,21 @@ export function createShortcutContextMenu({
 
     function open({ card, trigger = null, point = null }) {
         const id = card?.dataset.shortcutId;
-        const link = trigger || card?.querySelector('.shortcut-link');
+        const link = trigger || card?.querySelector('.shortcut-link') || card;
         if (!id || !link) return;
 
         close();
         state = {
             id,
             name: card.querySelector('.shortcut-name')?.textContent || '',
-            trigger: link
+            trigger: link, isFolder: card?.dataset.type === 'folder'
         };
+        const isFolder = card?.dataset.type === 'folder';
+        if (editItem) editItem.hidden = isFolder;
+        if (deleteItem) deleteItem.hidden = isFolder;
+        if (renameItem) renameItem.hidden = !isFolder;
+        if (dissolveItem) dissolveItem.hidden = !isFolder;
+        state.isFolder = isFolder;
         menu.hidden = false;
         menu.style.visibility = 'hidden';
         menu.style.left = '0px';
@@ -83,7 +93,7 @@ export function createShortcutContextMenu({
         if (point) positionAtPoint(point.x, point.y);
         else positionAtTrigger(link);
         menu.style.visibility = '';
-        focusItem(editItem);
+        focusItem(items.find(item => !item.hidden) || editItem);
     }
 
     function close({ restoreFocus = false } = {}) {
@@ -137,9 +147,13 @@ export function createShortcutContextMenu({
     menu.addEventListener('click', event => {
         const item = event.target.closest?.('[role="menuitem"]');
         if (!item || !menu.contains(item) || !state) return;
-        const action = item === deleteItem ? onDelete : onEdit;
-        const { id } = state;
+        const action = item === deleteItem ? onDelete
+            : item === renameItem ? onRenameFolder
+                : item === dissolveItem ? onDissolveFolder : onEdit;
+        const { id, isFolder } = state;
         close();
+        if (item === editItem && isFolder) return;
+        if ((item === renameItem || item === dissolveItem) && !isFolder) return;
         action?.(id);
     });
 

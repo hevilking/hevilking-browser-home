@@ -13,6 +13,14 @@ test('旧数据补齐 ID，重复 ID 被修复，重新加载保持身份且不�
     assert.equal(legacy[0].id, undefined);
 });
 
+test('文件夹及其子快捷方式会补齐稳定 ID，并保留层级', () => {
+    const migrated = ensureShortcutIds([{ type: 'folder', name: '开发', children: [{ name: 'GitHub', url: 'https://github.com' }] }],
+        (() => { let index = 0; return () => `folder-${++index}`; })());
+    assert.equal(migrated[0].type, 'folder');
+    assert.equal(migrated[0].children[0].name, 'GitHub');
+    assert.equal(migrated[0].children[0].id, 'folder-2');
+});
+
 test('排序和撤销使用稳定 ID，并保留快捷方式的最新内容', () => {
     const items = ['A', 'B', 'C', 'D'].map(id => ({ id, name: id, url: `https://${id}.test` }));
     const moved = orderShortcuts(items, ['A', 'D', 'B', 'C']);
