@@ -21,6 +21,41 @@ test('文件夹及其子快捷方式会补齐稳定 ID，并保留层级', () =>
     assert.equal(migrated[0].children[0].id, 'folder-2');
 });
 
+test('迁移会保存文件夹自身的 ID，重新加载不再分配且不修改原数据', () => {
+    const legacy = [{ type: 'folder', name: '开发', children: [{ name: 'GitHub', url: 'https://github.com' }] }];
+    const original = structuredClone(legacy);
+    let sequence = 0;
+    const migrated = ensureShortcutIds(legacy, () => `folder-${++sequence}`);
+    assert.equal(migrated[0].id, 'folder-1');
+    assert.equal(migrated[0].children[0].id, 'folder-2');
+    assert.deepEqual(ensureShortcutIds(migrated, () => {
+        assert.fail('完整的数据不应重新分配 ID');
+    }), migrated);
+    assert.deepEqual(legacy, original);
+});
+
+test('根项目、文件夹及所有文件夹内的网站共享唯一 ID 空间', () => {
+    const legacy = [
+        { id: 'shared', name: '首页网站', url: 'https://root.test' },
+        { id: 'folder', type: 'folder', name: '开发', children: [
+            { id: 'shared', name: '与首页重号', url: 'https://child.test' },
+            { id: 'folder', name: '与父文件夹重号', url: 'https://parent.test' }
+        ] },
+        { id: 'another', type: 'folder', name: '设计', children: [
+            { id: 'shared', name: '跨文件夹重号', url: 'https://sibling.test' }
+        ] }
+    ];
+    const original = structuredClone(legacy);
+    let sequence = 0;
+    const migrated = ensureShortcutIds(legacy, () => `unique-${++sequence}`);
+    const ids = migrated.flatMap(item => [item.id, ...(item.children || []).map(child => child.id)]);
+    assert.equal(new Set(ids).size, ids.length);
+    assert.equal(migrated[0].id, 'shared');
+    assert.equal(migrated[1].id, 'folder');
+    assert.deepEqual(ensureShortcutIds(migrated), migrated);
+    assert.deepEqual(legacy, original);
+});
+
 test('排序和撤销使用稳定 ID，并保留快捷方式的最新内容', () => {
     const items = ['A', 'B', 'C', 'D'].map(id => ({ id, name: id, url: `https://${id}.test` }));
     const moved = orderShortcuts(items, ['A', 'D', 'B', 'C']);

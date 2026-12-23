@@ -62,6 +62,19 @@
 
 点击[hevilking的浏览器主页](https://microsoftedge.microsoft.com/addons/detail/hdhnemiamgpfghgnlkmkolojlhekmimd)跳转安装即可
 
+## 自动化测试
+
+测试依赖仅用于开发，浏览器扩展运行无需安装 Node.js 或 npm 包。
+
+```powershell
+npm ci
+npm run test:browser:install
+npm test
+npm run test:browser
+```
+
+需要保存界面截图时，运行 `npm run test:browser -- --artifacts test-results/browser`。截图保存在本机，已加入 Git 忽略列表。
+
 ## 许可协议
 
 本项目基于 [MIT](LICENSE) 协议开源。

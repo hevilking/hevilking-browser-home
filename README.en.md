@@ -62,6 +62,19 @@ See [CHANGELOG.md](CHANGELOG.md) for the change history of each release.
 
 Install [hevilking's Browser Home](https://microsoftedge.microsoft.com/addons/detail/hdhnemiamgpfghgnlkmkolojlhekmimd) from the extension store.
 
+## Automated tests
+
+Test dependencies are used only during development. The browser extension runs without Node.js or npm packages.
+
+```powershell
+npm ci
+npm run test:browser:install
+npm test
+npm run test:browser
+```
+
+Run `npm run test:browser -- --artifacts test-results/browser` to save screenshots locally. Test artifacts are ignored by Git.
+
 ## License
 
 This project is open source under the [MIT License](LICENSE).

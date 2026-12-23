@@ -583,6 +583,12 @@ body {
 
 .shortcut-back-btn:hover { background: rgba(255, 255, 255, 0.22); }
 
+.shortcut-back-btn[hidden],
+#createFolderBtn[hidden],
+.shortcut-context-menu-item[hidden] {
+    display: none;
+}
+
 .shortcuts-header h3 {
     color: white;
     font-weight: 500;

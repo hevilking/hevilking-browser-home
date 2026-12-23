@@ -78,14 +78,13 @@ export function createShortcutContextMenu({
         state = {
             id,
             name: card.querySelector('.shortcut-name')?.textContent || '',
-            trigger: link, isFolder: card?.dataset.type === 'folder'
+            trigger: link, isFolder: card.dataset.type === 'folder'
         };
         const isFolder = card?.dataset.type === 'folder';
         if (editItem) editItem.hidden = isFolder;
         if (deleteItem) deleteItem.hidden = isFolder;
         if (renameItem) renameItem.hidden = !isFolder;
         if (dissolveItem) dissolveItem.hidden = !isFolder;
-        state.isFolder = isFolder;
         menu.hidden = false;
         menu.style.visibility = 'hidden';
         menu.style.left = '0px';
@@ -169,16 +168,17 @@ export function createShortcutContextMenu({
             return;
         }
 
-        const current = items.indexOf(document.activeElement);
+        const visibleItems = items.filter(item => !item.hidden);
+        const current = visibleItems.indexOf(document.activeElement);
         let next = -1;
-        if (event.key === 'ArrowDown') next = (current + 1) % items.length;
-        else if (event.key === 'ArrowUp') next = (current - 1 + items.length) % items.length;
+        if (event.key === 'ArrowDown') next = (current + 1) % visibleItems.length;
+        else if (event.key === 'ArrowUp') next = (current - 1 + visibleItems.length) % visibleItems.length;
         else if (event.key === 'Home') next = 0;
-        else if (event.key === 'End') next = items.length - 1;
+        else if (event.key === 'End') next = visibleItems.length - 1;
         else return;
 
         event.preventDefault();
-        focusItem(items[next]);
+        focusItem(visibleItems[next]);
     });
 
     // 触屏没有右键：长按打开同一菜单；移动超过阈值即视为滚动或拖动。

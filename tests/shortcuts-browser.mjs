@@ -393,7 +393,7 @@ test('卡片改为右键菜单操作，不再保留两侧按钮', async t => {
 
     await openCardMenu(page, 0);
     const menu = page.locator('#shortcutContextMenu');
-    assert.deepEqual(await menu.locator('[role="menuitem"]').allTextContents(), ['编辑', '删除']);
+    assert.deepEqual(await menu.locator('[role="menuitem"]:visible').allTextContents(), ['编辑', '删除']);
     assert.equal(await page.locator('#shortcuts.is-sorting').count(), 0);
     assert.equal(await page.locator('.shortcut-drag-preview').count(), 0);
     const bounds = await menu.boundingBox();
@@ -491,7 +491,7 @@ test('英文界面右键菜单完整翻译', async t => {
     await saveEnglish(page);
     await openCardMenu(page, 0);
     const menu = page.locator('#shortcutContextMenu');
-    assert.deepEqual(await menu.locator('[role="menuitem"]').allTextContents(), ['Edit', 'Delete']);
+    assert.deepEqual(await menu.locator('[role="menuitem"]:visible').allTextContents(), ['Edit', 'Delete']);
     assert.equal(await menu.getAttribute('aria-label'), 'Shortcut actions');
     await page.keyboard.press('Escape');
     assert.equal(await menu.isVisible(), false);
@@ -1634,4 +1634,284 @@ test('英文设置、长引擎名称和弹窗在桌面与窄屏均可完整操�
     const notification = page.locator('.notification').filter({ hasText: 'already uses this URL' });
     await notification.waitFor({ state: 'visible' });
     assert.equal(await notification.evaluate(element => element.scrollWidth <= element.clientWidth), true);
+});
+
+// 文件夹回归直接操作真实卡片，并验证完整存储，避免只检查页面展示。
+const folderFixture = (count = 4) => ({
+    id: 'folder-dev', type: 'folder', name: '开发',
+    children: fixture(count).map((item, index) => ({ ...item, id: `dev-${index + 1}`, name: `开发网站 ${index + 1}`,
+        url: `https://dev-shortcut-${index + 1}.example/` }))
+});
+
+async function openFolder(page, id = 'folder-dev', count = 4) {
+    await page.locator(`#shortcuts > [data-shortcut-id="${id}"] .shortcut-link`).click();
+    await page.waitForFunction(expected => document.querySelectorAll('#shortcuts > .shortcut').length === expected
+        && !document.querySelector('#shortcutBackBtn').hidden, count, { timeout: 4000 });
+}
+
+test('切换引擎后空历史不会遮挡窄屏快捷方式工具栏', async t => {
+    const { page } = await openPage(t, fixture(2), { viewport: { width: 360, height: 640 } });
+    await page.locator('#searchEngineBtn').click();
+    await page.getByRole('option', { name: 'DuckDuckGo', exact: true }).click();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'searchInput');
+    assert.equal(await page.locator('#searchHistoryDropdown').isVisible(), false);
+    await page.locator('#addShortcutBtn').click({ timeout: 2000 });
+    await page.locator('#addShortcutModal').waitFor({ state: 'visible' });
+});
+
+test('文件夹：旧数据为目录和子网站补齐全局唯一 ID，刷新后身份保持不变', { timeout: 15000 }, async t => {
+    const { id, children, ...folder } = folderFixture();
+    const items = [{ ...folder, children: children.map(({ id, ...item }) => item) }, ...fixture(2)];
+    const { page } = await openPage(t, items);
+    const initial = await saved(page);
+    const ids = initial.flatMap(item => [item.id, ...(item.children || []).map(child => child.id)]);
+    assert.equal(ids.every(id => typeof id === 'string' && id.length > 0), true);
+    assert.equal(new Set(ids).size, ids.length);
+    assert.equal(await cards(page).first().getAttribute('data-shortcut-id'), initial[0].id);
+    await page.reload();
+    await page.waitForSelector('#shortcuts > .shortcut');
+    assert.deepEqual(await saved(page), initial);
+    assert.equal(await writes(page), 0, '重新加载不应反复迁移目录');
+});
+
+test('文件夹：在原网格进入和返回，按钮与 Esc 均恢复首页滚动及焦点', { timeout: 15000 }, async t => {
+    const items = fixture(42);
+    items.splice(32, 0, folderFixture());
+    const { page, popups } = await openPage(t, items);
+    const folder = page.locator('#shortcuts > [data-shortcut-id="folder-dev"]');
+    await folder.scrollIntoViewIfNeeded();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const initialScroll = await page.locator('#shortcuts').evaluate(element => element.scrollTop);
+    assert.ok(initialScroll > 0);
+    for (const close of ['button', 'escape']) {
+        await openFolder(page);
+        assert.match(await page.locator('.shortcuts-header h3').textContent(), /开发/);
+        assert.deepEqual(await names(page), folderFixture().children.map(item => item.name));
+        assert.equal(await page.locator('#shortcuts').evaluate(element => element.scrollTop), 0);
+        if (close === 'button') await page.locator('#shortcutBackBtn').click();
+        else await page.keyboard.press('Escape');
+        assert.equal(await cards(page).count(), items.length);
+        assert.ok(Math.abs(await page.locator('#shortcuts').evaluate(element => element.scrollTop) - initialScroll) <= 1);
+        assert.equal(await page.evaluate(() => document.activeElement.closest('.shortcut')?.dataset.shortcutId), 'folder-dev');
+    }
+    assert.equal(popups(), 0);
+    assert.equal(await writes(page), 0);
+    await captureScreenshot(page, 'folder-return.png');
+});
+
+test('文件夹：子网站右键编辑保留 ID，保存和刷新只更新对应子网站', { timeout: 15000 }, async t => {
+    const { page } = await openPage(t, [folderFixture(), ...fixture(2)]);
+    const initial = await saved(page);
+    await openFolder(page);
+    await openCardMenu(page, 1);
+    await page.locator('#shortcutContextEdit').click();
+    await page.locator('#addShortcutModal').waitFor({ state: 'visible', timeout: 4000 });
+    assert.equal(await page.locator('#shortcutName').inputValue(), '开发网站 2');
+    await page.locator('#shortcutName').fill('开发网站 2 已编辑');
+    await page.locator('#submitBtn').click();
+    await page.locator('#addShortcutModal').waitFor({ state: 'hidden' });
+    const expected = structuredClone(initial);
+    expected[0].children[1].name = '开发网站 2 已编辑';
+    assert.deepEqual(await saved(page), expected);
+    assert.equal(await writes(page), 1);
+    assert.equal(await page.evaluate(() => document.activeElement.closest('.shortcut')?.dataset.shortcutId), 'dev-2');
+    await page.reload();
+    await page.waitForSelector('#shortcuts > .shortcut');
+    await openFolder(page);
+    assert.equal(await cards(page).nth(1).locator('.shortcut-name').textContent(), '开发网站 2 已编辑');
+    assert.deepEqual(await saved(page), expected);
+});
+
+test('文件夹：内部拖拽保存与撤销仅改变子列表，保留首页目录及网站顺序', { timeout: 15000 }, async t => {
+    const { page, popups } = await openPage(t, [fixture(1)[0], folderFixture(8), fixture(2)[1]]);
+    const initial = await saved(page);
+    await openFolder(page, 'folder-dev', 8);
+    const target = await pointAt(page, 2, 0.85);
+    await startDrag(page);
+    await page.mouse.move(target.x, target.y, { steps: 12 });
+    await page.waitForFunction(() => document.querySelectorAll('#shortcuts .shortcut-name')[2].textContent === '开发网站 1',
+        null, { timeout: 4000 });
+    await page.mouse.up();
+    await idle(page);
+    const expected = structuredClone(initial);
+    const [moved] = expected[1].children.splice(0, 1);
+    expected[1].children.splice(2, 0, moved);
+    assert.deepEqual(await saved(page), expected);
+    assert.equal(await writes(page), 1);
+    assert.equal(await page.locator('#undoShortcutSortBtn').isVisible(), true);
+    await page.locator('#undoShortcutSortBtn').click();
+    assert.deepEqual(await saved(page), initial);
+    assert.equal(await writes(page), 2);
+    assert.equal(await page.evaluate(() => document.activeElement.closest('.shortcut')?.dataset.shortcutId), 'dev-1');
+    assert.equal(popups(), 0);
+    await captureScreenshot(page, 'folder-sort-undo.png');
+});
+
+test('文件夹：全局搜索标明来源，清除搜索恢复原目录和滚动位置', { timeout: 15000 }, async t => {
+    const dev = folderFixture(42);
+    dev.children[0].name = '共享开发';
+    const items = [dev, { id: 'folder-work', type: 'folder', name: '工作',
+        children: [{ id: 'work-shared', name: '共享工作', url: 'https://work-shared.example/' }] },
+    { id: 'root-shared', name: '共享首页', url: 'https://root-shared.example/' }];
+    const { page } = await openPage(t, items);
+    const initial = await saved(page);
+    await openFolder(page, 'folder-dev', 42);
+    await page.locator('#shortcuts').evaluate(element => { element.scrollTop = element.scrollHeight; });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const initialScroll = await page.locator('#shortcuts').evaluate(element => element.scrollTop);
+    assert.ok(initialScroll > 0);
+    await page.locator('#shortcutSearchBtn').click();
+    await page.locator('#shortcutSearchInput').fill('共享');
+    assert.deepEqual(new Set(await cards(page).evaluateAll(elements => elements.map(element => element.dataset.shortcutId))),
+        new Set(['dev-1', 'work-shared', 'root-shared']));
+    assert.match(await cards(page).filter({ hasText: '共享开发' }).textContent(), /开发/);
+    assert.match(await cards(page).filter({ hasText: '共享工作' }).textContent(), /工作/);
+    await page.locator('#clearShortcutSearchBtn').click();
+    assert.deepEqual(await cards(page).evaluateAll(elements => elements.map(element => element.dataset.shortcutId)),
+        dev.children.map(item => item.id));
+    assert.match(await page.locator('.shortcuts-header h3').textContent(), /开发/);
+    assert.ok(Math.abs(await page.locator('#shortcuts').evaluate(element => element.scrollTop) - initialScroll) <= 1);
+    assert.deepEqual(await saved(page), initial);
+    assert.equal(await writes(page), 0);
+});
+
+test('文件夹：搜索期间点击返回优先回到首页，不被搜索恢复状态覆盖', { timeout: 15000 }, async t => {
+    const items = [folderFixture(), ...fixture(2)];
+    const { page } = await openPage(t, items);
+    const initial = await saved(page);
+    await openFolder(page);
+    await page.locator('#shortcutSearchBtn').click();
+    await page.locator('#shortcutSearchInput').fill('开发网站 1');
+    assert.equal(await cards(page).count(), 1);
+    await page.locator('#shortcutBackBtn').click();
+    assert.equal(await page.locator('#shortcutBackBtn').isVisible(), false);
+    assert.deepEqual(await cards(page).evaluateAll(elements => elements.map(element => element.dataset.shortcutId)),
+        initial.map(item => item.id));
+    assert.equal(await page.locator('#shortcutSearchInput').inputValue(), '');
+    assert.deepEqual(await saved(page), initial);
+    assert.equal(await writes(page), 0);
+});
+
+test('文件夹：排序说明打开时 Esc 仅关闭说明，保留当前目录', { timeout: 15000 }, async t => {
+    const { page } = await openPage(t, [folderFixture(), ...fixture(2)]);
+    await openFolder(page);
+    await page.locator('#dragHintBtn').focus();
+    await page.locator('#shortcutSortHelp').waitFor({ state: 'visible' });
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#shortcutSortHelp').isVisible(), false);
+    assert.equal(await page.locator('#shortcutBackBtn').isVisible(), true);
+    assert.deepEqual(await cards(page).evaluateAll(elements => elements.map(element => element.dataset.shortcutId)),
+        folderFixture().children.map(item => item.id));
+    assert.equal(await writes(page), 0);
+});
+
+test('文件夹：导出包含全部目录内网站，避免备份静默遗漏收藏', { timeout: 15000 }, async t => {
+    const items = [folderFixture(), ...fixture(2)];
+    const { page } = await openPage(t, items);
+    await page.evaluate(() => {
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+            writeText: async text => { window.folderTestExport = JSON.parse(text); }
+        } });
+    });
+    await page.locator('#copyShortcutMetaBtn').click();
+    await page.waitForFunction(() => window.folderTestExport, null, { timeout: 4000 });
+    const exported = await page.evaluate(() => window.folderTestExport);
+    const urls = entries => entries.flatMap(item => item.children ? urls(item.children) : [item.url]);
+    assert.deepEqual(urls(exported.shortcuts).sort(), urls(items).sort());
+    assert.equal(await writes(page), 0);
+});
+
+test('文件夹：新建可取消，成功后生成稳定目录，保存失败保持原列表', { timeout: 15000 }, async t => {
+    const { page } = await openPage(t, fixture(2));
+    const initial = await saved(page);
+    page.once('dialog', dialog => dialog.dismiss());
+    await page.locator('#createFolderBtn').click();
+    assert.deepEqual(await saved(page), initial);
+    assert.equal(await writes(page), 0);
+    page.once('dialog', dialog => dialog.accept('阅读'));
+    await page.locator('#createFolderBtn').click();
+    const created = await saved(page);
+    assert.deepEqual(created.slice(0, 2), initial);
+    assert.equal(created[2].type, 'folder');
+    assert.equal(created[2].name, '阅读');
+    assert.equal(typeof created[2].id, 'string');
+    assert.ok(created[2].id.length > 0);
+    assert.deepEqual(created[2].children, []);
+    assert.equal(await cards(page).count(), 3);
+    await page.evaluate(() => { window.shortcutTestFailSave = true; });
+    page.once('dialog', dialog => dialog.accept('不应出现'));
+    await page.locator('#createFolderBtn').click();
+    assert.deepEqual(await saved(page), created);
+    assert.equal(await cards(page).count(), 3);
+    assert.equal(await cards(page).filter({ hasText: '不应出现' }).count(), 0);
+    await page.evaluate(() => { window.shortcutTestFailSave = false; });
+    await page.reload();
+    await page.waitForSelector('#shortcuts > .shortcut');
+    assert.deepEqual(await saved(page), created);
+});
+
+test('文件夹：右键只显示目录动作，方向键跳过隐藏项，重命名与解散保留网站', { timeout: 15000 }, async t => {
+    const items = [fixture(1)[0], folderFixture(), fixture(2)[1]];
+    const { page } = await openPage(t, items);
+    const initial = await saved(page);
+    await openCardMenu(page, 1);
+    const menu = page.locator('#shortcutContextMenu');
+    assert.deepEqual(await menu.locator('[role="menuitem"]:visible').allTextContents(), ['重命名文件夹', '解散文件夹']);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'shortcutContextRename');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'shortcutContextDissolve');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'shortcutContextRename');
+    await page.keyboard.press('End');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'shortcutContextDissolve');
+    await page.keyboard.press('Home');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'shortcutContextRename');
+    page.once('dialog', dialog => dialog.accept('工程'));
+    await page.locator('#shortcutContextRename').click();
+    const renamed = structuredClone(initial);
+    renamed[1].name = '工程';
+    assert.deepEqual(await saved(page), renamed);
+    assert.match(await cards(page).nth(1).locator('.shortcut-name').textContent(), /工程/);
+    await openCardMenu(page, 1);
+    await page.locator('#shortcutContextDissolve').click();
+    assert.deepEqual(await saved(page), [initial[0], ...initial[1].children, initial[2]]);
+    assert.equal(await cards(page).count(), initial[1].children.length + 2);
+    assert.equal(await page.locator('#shortcutBackBtn').isVisible(), false);
+    await page.reload();
+    await page.waitForSelector('#shortcuts > .shortcut');
+    assert.deepEqual(await saved(page), [initial[0], ...initial[1].children, initial[2]]);
+});
+
+test('文件夹：重命名和解散写入失败时，存储与可见目录均保持原样', { timeout: 15000 }, async t => {
+    const { page } = await openPage(t, [folderFixture(), ...fixture(2)]);
+    const initial = await saved(page);
+    const initialNames = await names(page);
+    await page.evaluate(() => { window.shortcutTestFailSave = true; });
+    await openCardMenu(page, 0);
+    page.once('dialog', dialog => dialog.accept('不应保存的名称'));
+    await page.locator('#shortcutContextRename').click();
+    assert.deepEqual(await saved(page), initial);
+    assert.deepEqual(await names(page), initialNames);
+    await openCardMenu(page, 0);
+    await page.locator('#shortcutContextDissolve').click();
+    assert.deepEqual(await saved(page), initial);
+    assert.deepEqual(await names(page), initialNames);
+    await page.locator('#shortcuts > [data-shortcut-id="folder-dev"] .shortcut-link').click();
+    assert.deepEqual(await names(page), initial[0].children.map(item => item.name));
+    assert.match(await page.locator('.shortcuts-header h3').textContent(), /开发/);
+});
+
+test('文件夹：目录内 Esc 优先关闭操作菜单并恢复卡片焦点，下一次才返回首页', { timeout: 15000 }, async t => {
+    const { page } = await openPage(t, [folderFixture(), ...fixture(2)]);
+    await openFolder(page);
+    await openCardMenu(page, 1);
+    assert.deepEqual(await page.locator('#shortcutContextMenu [role="menuitem"]:visible').allTextContents(), ['编辑', '删除']);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#shortcutContextMenu').isVisible(), false);
+    assert.equal(await page.locator('#shortcutBackBtn').isVisible(), true);
+    assert.deepEqual(await names(page), folderFixture().children.map(item => item.name));
+    assert.equal(await page.evaluate(() => document.activeElement.closest('.shortcut')?.dataset.shortcutId), 'dev-2');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#shortcutBackBtn').isVisible(), false);
+    assert.equal(await cards(page).count(), 3);
 });

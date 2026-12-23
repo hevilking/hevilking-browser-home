@@ -1,0 +1,13 @@
+{
+  "name": "hevilking-browser-home",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/shortcuts-browser.mjs",
+    "test:browser:install": "playwright install chromium"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}
