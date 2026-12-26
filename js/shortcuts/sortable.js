@@ -1,11 +1,12 @@
 import { findDropIndex, getEdgeScrollSpeed } from './sort-geometry.js';
+import { t } from '../i18n/index.js';
 
 const DRAG_DISTANCE = 8;
 const TOUCH_DELAY = 250;
 const ANIMATION_DURATION = 180;
+const FOLDER_HOVER_DELAY = 400;
 
-// 拖动模块只管理预览顺序，数据保存和撤销由调用方负责。
-export function createShortcutSorter({ container, isEnabled, onCommit, onStateChange, announce }) {
+export function createShortcutSorter({ container, isEnabled, onCommit, onDropFolder, onStateChange, announce }) {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let pending = null;
     let session = null;
@@ -30,7 +31,7 @@ export function createShortcutSorter({ container, isEnabled, onCommit, onStateCh
         pending = null;
     }
 
-    // 使用真实布局计算落点，动画仅影响绘制，避免让位中的卡片反复抢占落点。
+    // 按布局计算落点，避免动画干扰命中。
     function measureSlots() {
         return getItems().map(item => ({
             left: item.offsetLeft, top: item.offsetTop, width: item.offsetWidth, height: item.offsetHeight
@@ -70,6 +71,44 @@ export function createShortcutSorter({ container, isEnabled, onCommit, onStateCh
         announce('sort.position', { name: current.name, position: index + 1, count: current.originalItems.length });
     }
 
+    function clearFolderTarget(current, notify = true) {
+        const target = current.folderTarget;
+        if (!target) return;
+        target.classList.remove('is-folder-drop-pending', 'is-folder-drop-target');
+        delete target.dataset.dropLabel;
+        current.folderTarget = null;
+        current.folderReady = false;
+        if (notify) onStateChange({ active: true, inside: current.inside });
+    }
+
+    // 悬停文件夹中心时暂停排序，等待确认归类。
+    function updateFolderTarget(current, point, time) {
+        if (!onDropFolder || current.item.dataset.type === 'folder') return false;
+        const target = getItems().find(item => item.dataset.type === 'folder' && item !== current.item
+            && Math.abs(point.x - item.offsetLeft - item.offsetWidth / 2) < item.offsetWidth * 0.26
+            && Math.abs(point.y - item.offsetTop - item.offsetHeight / 2) < item.offsetHeight * 0.32);
+        if (!target) {
+            clearFolderTarget(current);
+            return false;
+        }
+        if (current.folderTarget !== target) {
+            clearFolderTarget(current);
+            current.folderTarget = target;
+            current.folderTargetSince = time;
+            target.classList.add('is-folder-drop-pending');
+        }
+        if (!current.folderReady && time - current.folderTargetSince >= FOLDER_HOVER_DELAY) {
+            current.folderReady = true;
+            target.classList.remove('is-folder-drop-pending');
+            target.classList.add('is-folder-drop-target');
+            const name = target.dataset.name;
+            target.dataset.dropLabel = t('folders.drop', { name });
+            onStateChange({ active: true, inside: true, folderName: name });
+            announce('folders.drop', { name });
+        }
+        return true;
+    }
+
     function start(item, pointer) {
         if (session || !isEnabled() || getItems().length < 2) return false;
         landing?.cleanup();
@@ -105,7 +144,7 @@ export function createShortcutSorter({ container, isEnabled, onCommit, onStateCh
         try {
             container.setPointerCapture(pointer.pointerId);
         } catch {
-            // 指针可能在长按计时结束的同一帧抬起，后续取消事件会清理状态。
+            // 指针已抬起时由取消事件清理。
         }
         updatePointer(performance.now(), false);
         frameId = requestAnimationFrame(tick);
@@ -132,7 +171,10 @@ export function createShortcutSorter({ container, isEnabled, onCommit, onStateCh
         }
         const elapsed = Math.min(time - current.lastFrame, 32) / 1000;
         current.lastFrame = time;
-        if (!inside) return false;
+        if (!inside) {
+            clearFolderTarget(current);
+            return false;
+        }
 
         if (scroll) {
             container.scrollTop += getEdgeScrollSpeed(current.y, rect.top, rect.bottom) * elapsed;
@@ -141,7 +183,7 @@ export function createShortcutSorter({ container, isEnabled, onCommit, onStateCh
             x: current.x - rect.left + container.scrollLeft - container.clientLeft,
             y: current.y - rect.top + container.scrollTop - container.clientTop
         };
-        moveTo(findDropIndex(current.slots, point, current.index));
+        if (!updateFolderTarget(current, point, time)) moveTo(findDropIndex(current.slots, point, current.index));
         return true;
     }
 
@@ -149,6 +191,23 @@ export function createShortcutSorter({ container, isEnabled, onCommit, onStateCh
         if (!session) return;
         updatePointer(time);
         frameId = requestAnimationFrame(tick);
+    }
+
+    function releaseDragPointer(current) {
+        suppressedClick = { x: current.x, y: current.y, until: performance.now() + 500 };
+        if (container.hasPointerCapture(current.pointerId)) {
+            container.releasePointerCapture(current.pointerId);
+        }
+    }
+
+    // 归类与排序共用拖动结束后的界面清理。
+    function cleanupDrag(current) {
+        current.preview.remove();
+        current.item.classList.remove('shortcut-sort-source');
+        container.classList.remove('is-sorting');
+        document.body.classList.remove('is-shortcut-dragging');
+        landing = null;
+        onStateChange({ active: false });
     }
 
     function finish(commit, animate = true) {
@@ -159,6 +218,22 @@ export function createShortcutSorter({ container, isEnabled, onCommit, onStateCh
         }
         const current = session;
         cancelAnimationFrame(frameId);
+        const folderTarget = commit && current.folderReady ? current.folderTarget : null;
+        clearFolderTarget(current, false);
+        if (folderTarget) {
+            // 先结束拖动，再保存归类并刷新网格。
+            session = null;
+            current.originalItems.forEach(item => container.appendChild(item));
+            releaseDragPointer(current);
+            cleanupDrag(current);
+            const accepted = onDropFolder(current.item.dataset.shortcutId, folderTarget.dataset.shortcutId);
+            refresh();
+            if (current.pointerType === 'touch') {
+                getItems().find(item => item.dataset.shortcutId === folderTarget.dataset.shortcutId)?.querySelector('.shortcut-link').focus({ preventScroll: true });
+            }
+            announce(accepted ? 'folders.moved' : 'sort.cancelled', { name: current.name, folder: folderTarget.dataset.name });
+            return;
+        }
         const ids = getIds();
         const previousIds = current.originalItems.map(item => item.dataset.shortcutId);
         const changed = ids.some((id, index) => id !== previousIds[index]);
@@ -172,21 +247,13 @@ export function createShortcutSorter({ container, isEnabled, onCommit, onStateCh
         refresh();
         session = null;
 
-        suppressedClick = { x: current.x, y: current.y, until: performance.now() + 500 };
-        if (container.hasPointerCapture(current.pointerId)) {
-            container.releasePointerCapture(current.pointerId);
-        }
+        releaseDragPointer(current);
 
         let cleaned = false;
         const cleanup = () => {
             if (cleaned) return;
             cleaned = true;
-            current.preview.remove();
-            current.item.classList.remove('shortcut-sort-source');
-            container.classList.remove('is-sorting');
-            document.body.classList.remove('is-shortcut-dragging');
-            landing = null;
-            onStateChange({ active: false });
+            cleanupDrag(current);
         };
         landing = { cleanup };
         if (animate && duration()) {
@@ -217,14 +284,13 @@ export function createShortcutSorter({ container, isEnabled, onCommit, onStateCh
             startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY
         };
         if (event.pointerType === 'touch') {
-            // 触屏先进入“长按成立”状态，移动后才开始拖动，静止长按留给卡片操作菜单。
+            // 长按后移动才拖动，静止长按用于菜单。
             pending.timer = setTimeout(() => {
                 if (!pending) return;
-                // 长按成立时接管指针，避免随后的第一次移动被浏览器当作滚动而取消指针。
                 try {
                     container.setPointerCapture(pending.pointerId);
                 } catch {
-                    // 极少数环境无法接管时，后续移动仍由文档级监听兜底。
+                    // 捕获失败时由文档监听兜底。
                 }
                 pending.armed = true;
             }, TOUCH_DELAY);
@@ -244,8 +310,6 @@ export function createShortcutSorter({ container, isEnabled, onCommit, onStateCh
         if (Math.hypot(pending.x - pending.startX, pending.y - pending.startY) < DRAG_DISTANCE) return;
 
         if (pending.pointerType === 'touch') {
-            // 长按成立前移动按原生滚动处理；长按成立后再移动才进入拖动，
-            // 为静止长按打开的右键菜单留出操作空间。
             if (!pending.armed) {
                 clearPending();
             } else if (start(pending.item, { ...pending })) {
@@ -269,7 +333,7 @@ export function createShortcutSorter({ container, isEnabled, onCommit, onStateCh
         if (session?.pointerId === event.pointerId) finish(false);
     }
 
-    // 新的指针操作开始时清理上一轮拖动，避免遗留占位或浮层。
+    // 新操作开始前清理残留拖动状态。
     document.addEventListener('pointerdown', () => {
         suppressedClick = null;
         if (session || landing) finish(false, false);

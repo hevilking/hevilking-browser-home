@@ -9,16 +9,13 @@
     <script type="module" src="js/main.js?v=3.0" blocking="render"></script>
 </head>
 <body>
-    <!-- 背景系统 -->
     <div class="background-system" id="backgroundSystem">
         <div class="background-layer" id="backgroundLayerA"></div>
         <div class="background-layer" id="backgroundLayerB"></div>
         <div class="background-overlay" id="backgroundOverlay"></div>
     </div>
     
-    <!-- 主容器 -->
     <div class="container">
-        <!-- 壁纸切换按钮 -->
         <div class="wallpaper-controls">
             <div class="wallpaper-switch" id="wallpaperSwitch" title="切换壁纸" data-i18n-title="wallpaper.next" aria-label="切换壁纸" data-i18n-aria-label="wallpaper.next">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -35,10 +32,8 @@
             </button>
         </div>
         
-        <!-- 搜索区域 -->
         <div class="search-container">
             <div class="search-box">
-                <!-- 搜索引擎下拉选择 -->
                 <div class="search-engine-picker" id="searchEnginePicker">
                     <button class="search-engine-btn" id="searchEngineBtn" type="button" data-engine="Bing" aria-label="搜索引擎" data-i18n-aria-label="search.engine" aria-haspopup="listbox" aria-controls="searchEngineDropdown" aria-expanded="false">
                         <span class="engine-icon" id="currentEngineIcon" aria-hidden="true">
@@ -104,59 +99,32 @@
                     </div>
                 </div>
                 
-                <!-- 搜索图标 -->
-                <div class="search-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="11" cy="11" r="8"></circle>
-                        <path d="m21 21-4.35-4.35"></path>
-                    </svg>
-                </div>
+                <input type="text" class="search-input" id="searchInput" aria-label="搜索" data-i18n-aria-label="search.submit" placeholder="搜索互联网..." data-i18n-placeholder="search.placeholder">
                 
-                <!-- 搜索输入框 -->
-                <div class="search-input-wrapper">
-                    <input type="text" class="search-input" id="searchInput" aria-label="搜索" data-i18n-aria-label="search.submit" placeholder="搜索互联网..." data-i18n-placeholder="search.placeholder">
-                    <!-- 搜索历史记录开关 -->
-                    <div class="search-history-toggle" id="searchHistoryToggle" title="搜索历史记录" data-i18n-title="search.historyToggle">
-                        <input type="checkbox" id="searchHistorySwitch" aria-label="搜索历史记录" data-i18n-aria-label="search.historyToggle" class="search-history-switch">
-                        <label for="searchHistorySwitch" class="toggle-label">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    <!-- 搜索历史记录下拉框 -->
-                    <div class="search-history-dropdown" id="searchHistoryDropdown">
-                        <div class="search-history-header">
-                            <h4 data-i18n="search.history">搜索历史</h4>
-                            <button class="clear-history-btn" id="clearHistoryBtn" data-i18n="search.clearHistory">清除全部</button>
-                        </div>
-                        <div class="search-history-list" id="searchHistoryList">
-                            <!-- 搜索历史记录将通过JavaScript动态添加 -->
-                        </div>
-                    </div>
-                    <!-- 联想搜索下拉框 -->
-                    <div class="search-suggestions-dropdown" id="searchSuggestionsDropdown">
-                        <div class="search-suggestions-header">
-                            <h4 data-i18n="search.suggestions">联想搜索</h4>
-                        </div>
-                        <div class="search-suggestions-list" id="searchSuggestionsList">
-                            <!-- 联想词将通过JavaScript动态添加 -->
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- 搜索按钮 -->
-                <button class="search-button" id="searchButton" aria-label="搜索" data-i18n-aria-label="search.submit">
+                <button class="search-button" id="searchButton" type="button" aria-label="搜索" data-i18n-aria-label="search.submit">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M5 12h14M12 5l7 7-7 7"></path>
                     </svg>
                 </button>
+                <div class="search-history-dropdown" id="searchHistoryDropdown">
+                    <div class="search-history-header">
+                        <h4 data-i18n="search.history">搜索历史</h4>
+                        <button class="clear-history-btn" id="clearHistoryBtn" type="button" data-i18n="search.clearHistory">清除全部</button>
+                    </div>
+                    <div class="search-history-list" id="searchHistoryList"></div>
+                </div>
+                <div class="search-suggestions-dropdown" id="searchSuggestionsDropdown">
+                    <div class="search-suggestions-header">
+                        <h4 data-i18n="search.suggestions">联想搜索</h4>
+                    </div>
+                    <div class="search-suggestions-list" id="searchSuggestionsList"></div>
+                </div>
             </div>
         </div>
         
-        <!-- 网站快捷方式 -->
         <div class="shortcuts-container">
             <div class="shortcuts-header">
                 <div class="shortcut-heading">
-                    <button class="shortcut-back-btn" id="shortcutBackBtn" type="button" aria-label="返回快捷方式" data-i18n-aria-label="folders.back" hidden>‹</button>
                     <h3 data-i18n="shortcuts.title">快捷方式</h3>
                     <span class="shortcut-sort-feedback" id="shortcutSortFeedback" aria-hidden="true" hidden></span>
                 </div>
@@ -197,13 +165,35 @@
                         <input type="text" class="shortcut-search-input" id="shortcutSearchInput" placeholder="搜索快捷方式..." data-i18n-placeholder="shortcuts.searchPlaceholder">
                         <button class="shortcut-search-clear" id="clearShortcutSearchBtn" type="button" aria-label="清除搜索" data-i18n-aria-label="shortcuts.clearSearch" title="清除搜索" data-i18n-title="shortcuts.clearSearch" hidden>×</button>
                     </div>
-                    <button class="add-shortcut-btn" id="addShortcutBtn" aria-label="添加快捷方式" data-i18n-aria-label="shortcuts.add" title="添加快捷方式" data-i18n-title="shortcuts.add">+</button>
-                    <button class="shortcut-action-btn" id="createFolderBtn" type="button" aria-label="新建文件夹" title="新建文件夹" data-i18n-aria-label="folders.create" data-i18n-title="folders.create">▦</button>
+                    <div class="shortcut-add-anchor">
+                        <button class="add-shortcut-btn" id="addShortcutBtn" type="button" aria-label="添加项目" data-i18n-aria-label="folders.addItem" title="添加项目" data-i18n-title="folders.addItem" aria-haspopup="menu" aria-controls="shortcutAddMenu" aria-expanded="false">+</button>
+                        <div class="shortcut-add-menu" id="shortcutAddMenu" role="menu" aria-label="添加项目" data-i18n-aria-label="folders.addItem" hidden>
+                            <button class="shortcut-context-menu-item" id="addShortcutMenuItem" type="button" role="menuitem" data-i18n="shortcuts.add">添加快捷方式</button>
+                            <button class="shortcut-context-menu-item" id="createFolderBtn" type="button" role="menuitem" data-i18n="folders.create">新建文件夹</button>
+                        </div>
+                    </div>
                 </div>
             </div>
             <div class="shortcuts" id="shortcuts" role="list" aria-label="快捷方式" data-i18n-aria-label="shortcuts.title">
-                <!-- 快捷方式将通过JavaScript动态添加 -->
             </div>
+            <!-- 独立展开文件夹，保留首页状态。 -->
+            <section class="shortcut-folder-panel" id="shortcutFolderPanel" role="dialog" aria-modal="false" aria-labelledby="shortcutFolderTitle" hidden>
+                <div class="shortcut-folder-surface" aria-hidden="true"></div>
+                <div class="shortcut-folder-content">
+                    <div class="shortcut-folder-header">
+                        <div class="shortcut-folder-heading">
+                            <h3 id="shortcutFolderTitle"></h3>
+                            <span id="shortcutFolderCount"></span>
+                        </div>
+                        <div class="header-actions">
+                            <button class="shortcut-action-btn" id="renameCurrentFolderBtn" type="button" aria-label="重命名文件夹" data-i18n-aria-label="folders.rename" title="重命名文件夹" data-i18n-title="folders.rename">✎</button>
+                            <button class="add-shortcut-btn" id="folderAddShortcutBtn" type="button" aria-label="添加快捷方式" data-i18n-aria-label="shortcuts.add" title="添加快捷方式" data-i18n-title="shortcuts.add">+</button>
+                            <button class="shortcut-back-btn" id="shortcutBackBtn" type="button" aria-label="关闭文件夹" data-i18n-aria-label="folders.back">×</button>
+                        </div>
+                    </div>
+                    <div class="shortcuts shortcut-folder-items" id="folderShortcuts" role="list" aria-label="文件夹内网站" data-i18n-aria-label="folders.items"></div>
+                </div>
+            </section>
             <p class="visually-hidden" id="shortcutSortDescription" data-i18n="sort.pointerHint">按住鼠标左键拖动卡片，松手放置；移到区域外松手可取消。</p>
             <div class="visually-hidden" id="shortcutSortStatus" role="status" aria-live="polite" aria-atomic="true"></div>
             <p class="visually-hidden" id="shortcutMenuDescription" data-i18n="shortcuts.menuDescription">聚焦卡片后按 Shift+F10 或菜单键，可打开编辑和删除菜单。</p>
@@ -212,7 +202,6 @@
         
     </div>
 
-    <!-- 添加快捷方式模态框 -->
     <div class="modal" id="addShortcutModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-hidden="true" inert>
         <div class="modal-backdrop"></div>
         <div class="modal-content">
@@ -235,6 +224,10 @@
                         <label for="shortcutUrl" data-i18n="shortcuts.url">网址</label>
                         <input type="url" id="shortcutUrl" placeholder="https://example.com" required>
                     </div>
+                    <div class="form-group">
+                        <label for="shortcutDestination" data-i18n="folders.destination">所属位置</label>
+                        <select id="shortcutDestination"></select>
+                    </div>
                     <div class="modal-actions">
                         <button type="button" class="cancel-btn" id="cancelShortcutBtn" data-i18n="common.cancel">取消</button>
                         <button type="submit" class="submit-btn" id="submitBtn" data-i18n="common.add">添加</button>
@@ -244,13 +237,63 @@
         </div>
     </div>
 
-    <!-- 撤销浮层独立于玻璃容器，不占用网格布局空间。 -->
+    <!-- 新建与重命名共用表单。 -->
+    <div class="modal" id="folderModal" role="dialog" aria-modal="true" aria-labelledby="folderModalTitle" aria-hidden="true" inert>
+        <div class="modal-backdrop"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="folderModalTitle" data-i18n="folders.create">新建文件夹</h2>
+                <button class="close-btn" type="button" data-close-folder-modal aria-label="关闭弹窗" data-i18n-aria-label="common.closeDialog">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="folderForm">
+                    <div class="form-group">
+                        <label for="folderName" data-i18n="folders.name">文件夹名称</label>
+                        <input id="folderName" type="text" maxlength="60" required placeholder="例如：开发、阅读" data-i18n-placeholder="folders.namePlaceholder">
+                    </div>
+                    <div class="modal-actions">
+                        <button class="cancel-btn" type="button" data-close-folder-modal data-i18n="common.cancel">取消</button>
+                        <button class="submit-btn" type="submit" data-i18n="common.save">保存</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="moveShortcutModal" role="dialog" aria-modal="true" aria-labelledby="moveShortcutTitle" aria-hidden="true" inert>
+        <div class="modal-backdrop"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="moveShortcutTitle" data-i18n="folders.move">移动到…</h2>
+                <button class="close-btn" type="button" data-close-move-modal aria-label="关闭弹窗" data-i18n-aria-label="common.closeDialog">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="moveShortcutForm">
+                    <p class="shortcut-moving-name" id="moveShortcutName"></p>
+                    <div class="form-group">
+                        <label for="moveShortcutDestination" data-i18n="folders.destination">所属位置</label>
+                        <select id="moveShortcutDestination"></select>
+                    </div>
+                    <div class="form-group" id="moveShortcutNewFolder" hidden>
+                        <label for="moveShortcutFolderName" data-i18n="folders.name">文件夹名称</label>
+                        <input id="moveShortcutFolderName" type="text" maxlength="60" placeholder="例如：开发、阅读" data-i18n-placeholder="folders.namePlaceholder">
+                    </div>
+                    <div class="modal-actions">
+                        <button class="cancel-btn" type="button" data-close-move-modal data-i18n="common.cancel">取消</button>
+                        <button class="submit-btn" type="submit" data-i18n="folders.confirmMove">移动</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 撤销浮层不占网格空间。 -->
     <div class="shortcut-sort-undo" id="shortcutSortUndo" hidden>
-        <span data-i18n="sort.changed">顺序已调整</span>
+        <span id="shortcutUndoMessage" data-i18n="sort.changed">顺序已调整</span>
         <button class="shortcut-sort-action" id="undoShortcutSortBtn" type="button" data-i18n="sort.undo">撤销</button>
     </div>
 
-    <!-- 通用与背景设置：预览草稿，保存后生效。 -->
+    <!-- 设置草稿保存后生效，搜索历史开关与图库操作即时保存。 -->
     <aside class="bg-settings-panel" id="bgSettingsPanel" aria-labelledby="bgSettingsTitle" aria-hidden="true" inert>
         <div class="bg-settings-header">
             <div class="bg-settings-title">
@@ -271,6 +314,48 @@
                             <option value="zh-CN" lang="zh-CN">简体中文</option>
                             <option value="en" lang="en">English</option>
                         </select>
+                    </div>
+                    <div class="bg-setting-control">
+                        <div class="bg-toggle-row">
+                            <label for="searchHistorySwitch" data-i18n="search.historyToggle">搜索历史记录</label>
+                            <label class="bg-switch">
+                                <input class="visually-hidden" type="checkbox" id="searchHistorySwitch" role="switch" aria-label="搜索历史记录" data-i18n-aria-label="search.historyToggle" aria-describedby="searchHistorySettingHint">
+                                <span class="bg-switch-track" aria-hidden="true"></span>
+                            </label>
+                        </div>
+                        <p class="bg-setting-hint" id="searchHistorySettingHint" data-i18n="search.historySettingHint">更改立即保存，关闭后保留已有记录。</p>
+                    </div>
+                </section>
+                <section class="bg-settings-section">
+                    <h4 data-i18n="settings.shortcuts">快捷方式</h4>
+                    <div class="bg-setting-control">
+                        <label for="shortcutFolderSize" data-i18n="settings.folderSize">文件夹大小</label>
+                        <select id="shortcutFolderSize" data-shortcut-appearance="folderSize">
+                            <option value="standard" data-i18n="settings.folderSizeStandard">标准（60px）</option>
+                            <option value="prominent" data-i18n="settings.folderSizeProminent" selected>醒目（72px）</option>
+                        </select>
+                    </div>
+                    <div class="bg-setting-control">
+                        <div class="bg-setting-label">
+                            <label for="shortcutCanvasWidth" data-i18n="settings.canvasWidth">快捷方式区域宽度</label>
+                            <label class="bg-number-control">
+                                <input type="number" id="shortcutCanvasWidthValue" data-shortcut-appearance="canvasWidth" min="40" max="100" step="1" value="55" required aria-label="快捷方式区域宽度（百分比）" data-i18n-aria-label="settings.canvasWidthInput">
+                                <span aria-hidden="true">%</span>
+                            </label>
+                        </div>
+                        <input type="range" id="shortcutCanvasWidth" data-shortcut-appearance="canvasWidth" min="40" max="100" step="1" value="55">
+                        <div class="shortcut-appearance-scale" aria-hidden="true"><span>40%</span><span>100%</span></div>
+                    </div>
+                    <div class="bg-setting-control">
+                        <div class="bg-setting-label">
+                            <label for="shortcutCanvasMaxHeight" data-i18n="settings.canvasMaxHeight">快捷方式区域最大高度</label>
+                            <label class="bg-number-control">
+                                <input type="number" id="shortcutCanvasMaxHeightValue" data-shortcut-appearance="canvasMaxHeight" min="30" max="100" step="1" value="95" required aria-label="快捷方式区域最大高度（百分比）" data-i18n-aria-label="settings.canvasMaxHeightInput">
+                                <span aria-hidden="true">%</span>
+                            </label>
+                        </div>
+                        <input type="range" id="shortcutCanvasMaxHeight" data-shortcut-appearance="canvasMaxHeight" min="30" max="100" step="1" value="95">
+                        <div class="shortcut-appearance-scale" aria-hidden="true"><span>30%</span><span>100%</span></div>
                     </div>
                 </section>
                 <section class="bg-settings-section">
@@ -417,9 +502,10 @@
     </aside>
 
     
-    <!-- 快捷方式右键菜单：挂在 body 末尾，避免列表与毛玻璃容器的层叠影响。 -->
+    <!-- 挂载到 body，避开容器层叠。 -->
     <div class="shortcut-context-menu" id="shortcutContextMenu" role="menu" aria-label="快捷方式操作" data-i18n-aria-label="shortcuts.actions" hidden>
         <button class="shortcut-context-menu-item" id="shortcutContextEdit" type="button" role="menuitem" tabindex="-1" data-i18n="shortcuts.actionEdit">编辑</button>
+        <button class="shortcut-context-menu-item" id="shortcutContextMove" type="button" role="menuitem" tabindex="-1" data-i18n="folders.move">移动到…</button>
         <button class="shortcut-context-menu-item" id="shortcutContextRename" type="button" role="menuitem" tabindex="-1" data-i18n="folders.rename">重命名文件夹</button>
         <button class="shortcut-context-menu-item" id="shortcutContextDissolve" type="button" role="menuitem" tabindex="-1" data-i18n="folders.dissolve">解散文件夹</button>
         <button class="shortcut-context-menu-item is-danger" id="shortcutContextDelete" type="button" role="menuitem" tabindex="-1" data-i18n="shortcuts.actionDelete">删除</button>

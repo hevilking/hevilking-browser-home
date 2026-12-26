@@ -10,7 +10,7 @@ export async function getLocalCandidates() {
     }));
 
     const customRecords = await listCustomImages();
-    // 只构造元数据，实际选中时再读取图片和创建临时 URL。
+    // 选中后再读取图片并创建临时 URL。
     const customCandidates = customRecords.map(record => ({
         type: 'image', source: 'custom', id: record.id, name: record.name,
         cacheKey: `custom:${record.id}`

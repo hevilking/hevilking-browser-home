@@ -17,7 +17,6 @@ function boundedNumber(value, fallback, min, max, step = 1) {
     return Math.max(min, Math.min(max, Math.round(finite / step) * step));
 }
 
-// 保留旧配置字段，深拷贝嵌套参数，同时确保 0 等合法值不会被默认值覆盖。
 export function normalizeBackgroundSettings(patch = {}, base = DEFAULT_BACKGROUND_SETTINGS) {
     const input = patch && typeof patch === 'object' ? patch : {};
     const merged = {

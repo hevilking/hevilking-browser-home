@@ -1,4 +1,4 @@
-// 先按行命中，再判断卡片前后，确保末行空白不会被上一行的卡片抢占。
+// 先命中所在行，避免上一行抢占末行空白。
 export function findDropIndex(slots, point, currentIndex, tolerance = 8) {
     if (!slots.length) return currentIndex;
     if (point.y < slots[0].top) return 0;
@@ -34,7 +34,7 @@ export function findDropIndex(slots, point, currentIndex, tolerance = 8) {
     return Math.max(0, Math.min(slots.length - 1, insertion));
 }
 
-// 靠近滚动区域边缘时逐渐加速，返回每秒的滚动距离。
+// 返回每秒滚动距离。
 export function getEdgeScrollSpeed(pointerY, top, bottom, edge = 40) {
     const zone = Math.min(edge, (bottom - top) / 3);
     if (zone <= 0 || pointerY < top || pointerY > bottom) return 0;

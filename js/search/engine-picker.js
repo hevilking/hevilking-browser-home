@@ -1,4 +1,3 @@
-// 管理下拉选择和焦点，搜索地址与持久化由调用方处理。
 export function createSearchEnginePicker({ container, trigger, menu, input, onOpen, onSelect }) {
     const options = Array.from(menu.querySelectorAll('.engine-option'));
     let inputSelection = null;
@@ -42,7 +41,6 @@ export function createSearchEnginePicker({ container, trigger, menu, input, onOp
         }
     });
 
-    // 保持选择列表的标准焦点行为，不在界面增加额外的操作提示。
     container.addEventListener('keydown', event => {
         if (event.key === 'Escape' && !menu.hidden) {
             event.preventDefault();

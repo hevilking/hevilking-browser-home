@@ -3,14 +3,17 @@ import { normalizeBackgroundSettings, normalizeColor, isImageMode, sameBackgroun
 import { getCustomImageBlob } from '../background/custom-image-library.js';
 import { DEFAULT_LANGUAGE, getLanguage, setLanguage, onLanguageChange, setText, setAttributeText, t } from '../i18n/index.js';
 import { saveSettingsPreferences } from './preferences.js';
+import { DEFAULT_SHORTCUT_APPEARANCE, SHORTCUT_APPEARANCE_STORAGE_KEY, normalizeShortcutAppearance,
+    loadShortcutAppearance, sameShortcutAppearance, applyShortcutAppearance } from './shortcut-appearance.js';
 
-// 面板维护配置草稿；图库操作独立即时保存，不参与配置的取消回滚。
-export function createSettingsPanel({ controller, panel, trigger, onStatus }) {
+// 图库操作即时保存，不随配置取消。
+export function createSettingsPanel({ controller, panel, trigger, onStatus, onShortcutAppearanceChange }) {
     const find = id => panel.querySelector(`#${id}`);
     const form = find('bgSettingsForm');
     const languageSelect = find('interfaceLanguage');
     const fields = find('bgSettingsFields');
     const controls = Array.from(form.querySelectorAll('[data-setting]'));
+    const appearanceControls = Array.from(form.querySelectorAll('[data-shortcut-appearance]'));
     const closeButton = find('bgSettingsClose');
     const cancelButton = find('bgCancelBtn');
     const saveButton = find('bgApplyBtn');
@@ -27,6 +30,8 @@ export function createSettingsPanel({ controller, panel, trigger, onStatus }) {
     let opened = false;
     let baseline = null;
     let baselineLanguage = getLanguage();
+    let baselineAppearance = loadShortcutAppearance();
+    let draftAppearance = normalizeShortcutAppearance(baselineAppearance);
     let draft = null;
     let busy = false;
     let libraryBusy = false;
@@ -37,7 +42,13 @@ export function createSettingsPanel({ controller, panel, trigger, onStatus }) {
 
     const valueAt = path => path.startsWith('filters.') ? draft.filters[path.slice(8)] : draft[path];
     const isDirty = () => opened && (invalidControls.size > 0 || !sameBackgroundSettings(draft, baseline)
-        || getLanguage() !== baselineLanguage || controller.getPreviewStatus().changed);
+        || getLanguage() !== baselineLanguage || !sameShortcutAppearance(draftAppearance, baselineAppearance)
+        || controller.getPreviewStatus().changed);
+
+    function applyAppearance(settings) {
+        applyShortcutAppearance(settings);
+        onShortcutAppearanceChange?.();
+    }
 
     function refreshState() {
         if (!opened) return;
@@ -61,6 +72,10 @@ export function createSettingsPanel({ controller, panel, trigger, onStatus }) {
         if (control.type === 'range') {
             const fraction = (Number(control.value) - Number(control.min)) / (Number(control.max) - Number(control.min));
             control.style.setProperty('--range-fill', `${fraction * 100}%`);
+            const appearance = control.dataset.shortcutAppearance;
+            if (appearance === 'canvasWidth' || appearance === 'canvasMaxHeight') {
+                control.setAttribute('aria-valuetext', t(`settings.${appearance}Value`, { value: control.value }));
+            }
         }
     }
 
@@ -69,6 +84,10 @@ export function createSettingsPanel({ controller, panel, trigger, onStatus }) {
         controls.forEach(control => {
             control.setCustomValidity('');
             updateControl(control, valueAt(control.dataset.setting));
+        });
+        appearanceControls.forEach(control => {
+            control.setCustomValidity('');
+            updateControl(control, draftAppearance[control.dataset.shortcutAppearance]);
         });
         const imageMode = isImageMode(draft.mode);
         find('bgRotationSection').hidden = !imageMode;
@@ -93,7 +112,6 @@ export function createSettingsPanel({ controller, panel, trigger, onStatus }) {
             if (!opened) return;
             const version = sessionVersion;
             controller.previewSettings(draft).catch(() => {
-                // 控制器保留当前会话的错误，旧请求结束不会覆盖新会话的提示。
                 if (opened && version === sessionVersion) refreshState();
             });
             refreshState();
@@ -139,6 +157,9 @@ export function createSettingsPanel({ controller, panel, trigger, onStatus }) {
         saveError = '';
         baseline = controller.getSettings();
         baselineLanguage = getLanguage();
+        baselineAppearance = loadShortcutAppearance();
+        draftAppearance = normalizeShortcutAppearance(baselineAppearance);
+        applyAppearance(draftAppearance);
         languageSelect.value = baselineLanguage;
         draft = controller.beginPreview();
         opened = true;
@@ -162,6 +183,7 @@ export function createSettingsPanel({ controller, panel, trigger, onStatus }) {
         if (!saved) {
             controller.cancelPreview();
             setLanguage(baselineLanguage);
+            applyAppearance(baselineAppearance);
         }
         panel.classList.remove('active');
         if (restoreFocus || panel.contains(document.activeElement)) trigger.focus({ preventScroll: true });
@@ -186,7 +208,7 @@ export function createSettingsPanel({ controller, panel, trigger, onStatus }) {
         try {
             await controller.previewSettings(draft);
             if (!opened || version !== sessionVersion) return;
-            if (await controller.commitPreview(settings => saveSettingsPreferences(settings, getLanguage()))) {
+            if (await controller.commitPreview(settings => saveSettingsPreferences(settings, getLanguage(), localStorage, draftAppearance))) {
                 close({ saved: true });
                 onStatus('settings.saved');
             }
@@ -336,8 +358,45 @@ export function createSettingsPanel({ controller, panel, trigger, onStatus }) {
         saveError = '';
         setLanguage(languageSelect.value);
     });
+    function onAppearanceInput(event) {
+        const control = event.target;
+        const path = control.dataset.shortcutAppearance;
+        if (!path || !opened || busy) return;
+        if (!control.checkValidity()) {
+            invalidControls.add(control);
+            refreshState();
+            return;
+        }
+        const value = control.type === 'range' || control.type === 'number' ? control.valueAsNumber : control.value;
+        draftAppearance = normalizeShortcutAppearance({ ...draftAppearance, [path]: value });
+        appearanceControls.filter(item => item.dataset.shortcutAppearance === path).forEach(item => {
+            item.setCustomValidity('');
+            invalidControls.delete(item);
+            if (item !== control || item.type === 'range') updateControl(item, draftAppearance[path]);
+        });
+        saveError = '';
+        applyAppearance(draftAppearance);
+        refreshState();
+    }
+    appearanceControls.forEach(control => {
+        control.addEventListener(control.tagName === 'SELECT' ? 'change' : 'input', onAppearanceInput);
+    });
+    window.addEventListener('storage', event => {
+        if (event.key !== SHORTCUT_APPEARANCE_STORAGE_KEY && event.key !== null) return;
+        if (event.storageArea && event.storageArea !== localStorage) return;
+        baselineAppearance = loadShortcutAppearance();
+        // 外部更新作为取消基线，保留当前预览。
+        if (!opened) {
+            draftAppearance = normalizeShortcutAppearance(baselineAppearance);
+            applyAppearance(baselineAppearance);
+        }
+        refreshState();
+    });
     onLanguageChange(language => {
         languageSelect.value = language;
+        appearanceControls.filter(control => control.type === 'range').forEach(control => {
+            updateControl(control, draftAppearance[control.dataset.shortcutAppearance]);
+        });
         invalidControls.forEach(control => {
             if (control.validity.customError) control.setCustomValidity(t('validation.color'));
         });
@@ -350,6 +409,8 @@ export function createSettingsPanel({ controller, panel, trigger, onStatus }) {
     form.addEventListener('submit', save);
     resetButton.addEventListener('click', () => {
         draft = normalizeBackgroundSettings(DEFAULT_BACKGROUND_SETTINGS);
+        draftAppearance = normalizeShortcutAppearance(DEFAULT_SHORTCUT_APPEARANCE);
+        applyAppearance(draftAppearance);
         saveError = '';
         setLanguage(DEFAULT_LANGUAGE);
         renderForm();
@@ -360,7 +421,14 @@ export function createSettingsPanel({ controller, panel, trigger, onStatus }) {
             close({ restoreFocus: false });
         }
     }, true);
+    document.addEventListener('keydown', event => {
+        if (!opened || event.key !== 'Escape' || event.defaultPrevented
+            || document.querySelector('.modal.active, [role="menu"]:not([hidden]), [role="listbox"]:not([hidden])')) return;
+        event.preventDefault();
+        close();
+    });
     find('bgLibraryUsage').max = CUSTOM_IMAGE_MAX_TOTAL_BYTES;
     setText(find('bgUploadHint'), 'gallery.capacity', { used: '0 B' });
+    applyAppearance(baselineAppearance);
     return { open, close, isOpen: () => opened, isDirty, refreshState };
 }
