@@ -54,7 +54,7 @@ export function setAttributeText(element, attribute, key, values = {}) {
 export function setLanguage(language) {
     currentLanguage = normalizeLanguage(language);
     document.documentElement.lang = currentLanguage;
-    // 只更新已标记的文案，保留表单、焦点、卡片及缩略图节点。
+    // 保留原节点，避免语言切换重置交互状态。
     applyTranslations();
     listeners.forEach(listener => listener(currentLanguage));
 }

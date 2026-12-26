@@ -1,6 +1,3 @@
-// 浏览器扩展后台脚本
-
-// 监听扩展安装事件
 chrome.runtime.onInstalled.addListener(function(details) {
     if (details.reason === 'install') {
         console.log('浏览器主页扩展已安装');
@@ -14,12 +11,10 @@ chrome.runtime.onInstalled.addListener(function(details) {
     }
 });
 
-// 监听浏览器启动事件
 chrome.runtime.onStartup.addListener(function() {
     console.log('浏览器启动，主页扩展已加载');
 });
 
-// 监听消息传递
 chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
     console.log('收到消息:', request);
     

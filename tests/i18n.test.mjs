@@ -75,7 +75,6 @@ test('语言写入失败时不提交背景，已有英文选择保持有效', ()
     assert.throws(() => saveSettingsPreferences({ mode: 'gradient' }, 'zh-CN', storage));
     assert.equal(storage.getItem(LANGUAGE_STORAGE_KEY), 'en');
     assert.equal(storage.getItem('backgroundSettings'), oldBackground);
-    // 语言没有变化时无需重写，因此仍可独立保存背景。
     saveSettingsPreferences({ mode: 'solid' }, 'en', storage);
     assert.equal(JSON.parse(storage.getItem('backgroundSettings')).mode, 'solid');
     const legacy = memoryStorage({ backgroundSettings: oldBackground }, LANGUAGE_STORAGE_KEY);

@@ -67,7 +67,6 @@ export class BackgroundRenderer {
         this.inactiveLayer = prev;
 
         if (immediate) {
-            // 预览直接到达目标画面，避免连续调色时反复淡入淡出。
             void this.layerA.offsetWidth;
             this.layerA.style.removeProperty('transition');
             this.layerB.style.removeProperty('transition');

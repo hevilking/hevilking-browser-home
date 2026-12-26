@@ -61,7 +61,6 @@ export class BackgroundController {
         if (this.previewState) this.options.onPreviewChange?.();
     }
 
-    // 编辑期间保留原壁纸引用，草稿与持久化配置完全分离。
     beginPreview() {
         if (!this.previewState) {
             this.cancelPendingBackground();
@@ -94,7 +93,7 @@ export class BackgroundController {
             if (this.previewState !== preview) return false;
         }
         if (preview.error) throw preview.error;
-        // 先完成配置写入；失败时保留草稿，允许重试或取消。
+        // 写入成功后再结束预览，失败时保留草稿。
         const saved = persist(preview.settings);
         this.settings = saved;
         this.previewState = null;
@@ -110,7 +109,7 @@ export class BackgroundController {
         this.cancelPendingBackground();
         this.previewState = null;
         this.renderer.applyVisualSettings(this.settings);
-        // 图库删除独立生效，已经删除的原图以可用的默认背景代替。
+        // 原图已删除时恢复默认背景。
         const original = preview.originalCandidate || this.flatCandidate(this.settings) || getDefaultTransitionCandidates()[0];
         this.showCandidate(original, { persist: false, immediate: true });
         this.startAutoRotateIfNeeded();
@@ -296,7 +295,6 @@ export class BackgroundController {
         try {
             this.runtimeCache = saveRuntimeCache(this.runtimeCache);
         } catch (error) {
-            // 缓存失败不应把已经显示的壁纸或已保存的配置判为失败。
             console.warn('保存背景运行缓存失败:', error);
         }
     }

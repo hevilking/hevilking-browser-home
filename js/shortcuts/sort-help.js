@@ -1,4 +1,3 @@
-// 在悬停、聚焦或点击排序入口时按需展示操作说明。
 export function createShortcutSortHelp({ trigger, popup, isSorting }) {
     const anchor = trigger.parentElement;
     let pinned = false;
@@ -32,7 +31,7 @@ export function createShortcutSortHelp({ trigger, popup, isSorting }) {
         if (event.pointerType !== 'touch') open();
     });
     anchor.addEventListener('pointerleave', () => {
-        // 留出跨越按钮与气泡间隙的时间，指针移入气泡后仍可继续阅读。
+        // 延迟关闭，允许指针跨过气泡间隙。
         closeTimer = setTimeout(() => {
             if (!pinned && !anchor.contains(document.activeElement)) close();
         }, 120);

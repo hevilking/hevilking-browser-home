@@ -17,7 +17,7 @@ export function loadSavedLanguage(storage = globalThis.localStorage) {
     }
 }
 
-// 缺失文案逐项回退中文，参数只做文字替换，不作为 HTML 解释。
+// 缺失文案回退中文，参数按纯文本替换。
 export function translate(language, key, values = {}, catalogues = messages) {
     const locale = normalizeLanguage(language);
     let entry = catalogues[locale]?.[key] ?? catalogues[DEFAULT_LANGUAGE]?.[key];
@@ -30,7 +30,7 @@ export function translate(language, key, values = {}, catalogues = messages) {
         Object.hasOwn(values, name) ? String(values[name]) : placeholder);
 }
 
-// 异步操作保留错误标识，在展示时按当前语言生成提示。
+// 错误提示按展示时的语言生成。
 export class LocalizedError extends Error {
     constructor(key, values = {}) {
         super(key);

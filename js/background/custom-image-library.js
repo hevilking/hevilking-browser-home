@@ -47,7 +47,7 @@ function withStore(mode, executor) {
         tx.onerror = () => fail(tx.error);
         tx.onabort = () => fail(tx.error || new LocalizedError('gallery.transactionAborted'));
         try {
-            // 请求成功不等于事务落盘，统一等待 oncomplete 后反馈成功。
+            // 事务提交后才算保存成功。
             executor(store, value => { result = value; }, fail);
         } catch (error) {
             tx.abort();
